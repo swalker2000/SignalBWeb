@@ -68,13 +68,18 @@ class SignalbFlowTest {
             post("/api/device/telemetry").header("Authorization", "Bearer $token")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    """{"vehicleId":$vehicleId,"obdAvailable":true,"latitude":55.75,"longitude":37.62,"samples":[{"speed":70,"rpm":1800,"coolantTemp":88,"latitude":55.75,"longitude":37.62},{"speed":110,"rpm":3200,"coolantTemp":91,"latitude":55.751,"longitude":37.621}]}""",
+                    """{"vehicleId":$vehicleId,"obdAvailable":true,"latitude":55.75,"longitude":37.62,"samples":[{"speed":70,"rpm":1800,"coolantTemp":88,"ambientTemp":24,"latitude":55.75,"longitude":37.62},{"speed":110,"rpm":3200,"coolantTemp":91,"ambientTemp":25,"latitude":55.751,"longitude":37.621}]}""",
                 ),
         ).andExpect(status().isOk).andExpect(jsonPath("$.stored").value(2))
 
         mvc.perform(get("/api/vehicles/$vehicleId/series?metric=speed").cookie(cookie))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.points.length()").value(2))
+
+        mvc.perform(get("/api/vehicles/$vehicleId/series?metric=ambientTemp").cookie(cookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.points.length()").value(2))
+            .andExpect(jsonPath("$.points[1].v").value(25.0))
 
         mvc.perform(get("/api/vehicles/$vehicleId/track").cookie(cookie))
             .andExpect(status().isOk)
