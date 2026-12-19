@@ -14,6 +14,7 @@ import su.lpkm.signalbweb.repo.AlertRuleRepository
 import su.lpkm.signalbweb.repo.TelemetrySampleRepository
 import su.lpkm.signalbweb.repo.VehicleRepository
 import su.lpkm.signalbweb.web.ApiException
+import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
@@ -105,12 +106,12 @@ class FleetService(
         val to = parseInstant(toRaw) ?: Instant.now()
         val from = parseInstant(fromRaw) ?: to.minusSeconds(6 * 3600)
         if (!from.isBefore(to)) throw ApiException(400, "Начало периода должно быть раньше конца")
+        val rows = samples.findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicle.id, from, to)
         val points = downsample(
-            samples.findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicle.id, from, to)
-                .mapNotNull { sample ->
-                    val value = sample.valueOf(metric) ?: return@mapNotNull null
-                    mapOf("t" to sample.recordedAt.toString(), "v" to value)
-                },
+            rows.mapNotNull { sample ->
+                val value = sample.valueOf(metric) ?: return@mapNotNull null
+                mapOf("t" to sample.recordedAt.toString(), "v" to value)
+            },
         )
         return mapOf(
             "vehicle" to vehicleDto(vehicle),
@@ -118,6 +119,7 @@ class FleetService(
             "from" to from.toString(),
             "to" to to.toString(),
             "points" to points,
+            "off" to offIntervals(vehicle.id, from, to, rows.map { it.recordedAt }),
         )
     }
 
@@ -323,6 +325,49 @@ class FleetService(
         "threshold" to event.threshold,
         "happenedAt" to event.happenedAt.toString(),
     )
+
+    private fun offIntervals(
+        vehicleId: Long,
+        from: Instant,
+        to: Instant,
+        inRange: List<Instant>,
+    ): List<Map<String, String>> {
+        val gap = Duration.ofMinutes(3)
+        val before = samples.findFirstByVehicleIdAndRecordedAtBeforeOrderByRecordedAtDesc(vehicleId, from)?.recordedAt
+        val after = samples.findFirstByVehicleIdAndRecordedAtAfterOrderByRecordedAtAsc(vehicleId, to)?.recordedAt
+        val marks = buildList {
+            if (before != null) add(before)
+            addAll(inRange)
+            if (after != null) add(after)
+        }
+        fun clip(start: Instant, end: Instant): Map<String, String>? {
+            val left = if (start.isBefore(from)) from else start
+            val right = if (end.isAfter(to)) to else end
+            if (!left.isBefore(right)) return null
+            return mapOf("from" to left.toString(), "to" to right.toString())
+        }
+        val result = mutableListOf<Map<String, String>>()
+        if (marks.isEmpty()) {
+            if (Duration.between(from, to) >= gap) {
+                result += mapOf("from" to from.toString(), "to" to to.toString())
+            }
+            return result
+        }
+        if (before == null && Duration.between(from, marks.first()) >= gap) {
+            clip(from, marks.first())?.let { result += it }
+        }
+        for (index in 0 until marks.lastIndex) {
+            val start = marks[index]
+            val end = marks[index + 1]
+            if (Duration.between(start, end) > gap) {
+                clip(start.plus(gap), end)?.let { result += it }
+            }
+        }
+        if (after == null && Duration.between(marks.last(), to) > gap) {
+            clip(marks.last().plus(gap), to)?.let { result += it }
+        }
+        return result
+    }
 
     private fun downsample(points: List<Map<String, Any?>>, limit: Int = 480): List<Map<String, Any?>> {
         if (points.size <= limit) return points

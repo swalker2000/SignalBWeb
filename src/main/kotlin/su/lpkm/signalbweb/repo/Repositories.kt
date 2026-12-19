@@ -56,6 +56,16 @@ interface TelemetrySampleRepository : JpaRepository<TelemetrySample, Long> {
 
     fun findFirstByVehicleIdOrderByRecordedAtDesc(vehicleId: Long): TelemetrySample?
 
+    fun findFirstByVehicleIdAndRecordedAtBeforeOrderByRecordedAtDesc(
+        vehicleId: Long,
+        recordedAt: Instant,
+    ): TelemetrySample?
+
+    fun findFirstByVehicleIdAndRecordedAtAfterOrderByRecordedAtAsc(
+        vehicleId: Long,
+        recordedAt: Instant,
+    ): TelemetrySample?
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from TelemetrySample s where s.vehicle.id = :vehicleId")
     fun deleteByVehicleId(@Param("vehicleId") vehicleId: Long)

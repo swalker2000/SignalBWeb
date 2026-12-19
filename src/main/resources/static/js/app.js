@@ -328,7 +328,15 @@ function niceTicks(min, max, count) {
   return ticks;
 }
 
-function paintChart(hoverIndex = -1) {
+function chartOffAt(chart, time) {
+  return (chart.off || []).find((gap) => {
+    const from = new Date(gap.from).getTime();
+    const to = new Date(gap.to).getTime();
+    return time >= from && time <= to;
+  }) || null;
+}
+
+function paintChart(hoverIndex = -1, hoverTime = null) {
   const chart = state.chart;
   if (!chart) return;
   const { canvas, ctx, width, height, dpr, points, metric, plot } = chart;
@@ -336,6 +344,14 @@ function paintChart(hoverIndex = -1) {
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = "#0c1015";
   ctx.fillRect(0, 0, width, height);
+  const xAt = (time) => plot.left + ((time - chart.tMin) / chart.tSpan) * plot.width;
+  (chart.off || []).forEach((gap) => {
+    const left = Math.max(plot.left, xAt(new Date(gap.from).getTime()));
+    const right = Math.min(plot.left + plot.width, xAt(new Date(gap.to).getTime()));
+    if (right <= left) return;
+    ctx.fillStyle = "rgba(255, 123, 123, 0.24)";
+    ctx.fillRect(left, plot.top, right - left, plot.height);
+  });
   ctx.strokeStyle = "#2a3848";
   ctx.lineWidth = 1;
   ctx.strokeRect(plot.left, plot.top, plot.width, plot.height);
@@ -372,44 +388,64 @@ function paintChart(hoverIndex = -1) {
   ctx.textAlign = "center";
   ctx.fillText(`${metric.title}, ${metric.unit}`, 0, 0);
   ctx.restore();
-  if (!points.length) return;
   const xy = points.map((point) => ({
-    x: plot.left + ((new Date(point.t).getTime() - chart.tMin) / chart.tSpan) * plot.width,
+    x: xAt(new Date(point.t).getTime()),
     y: plot.top + (1 - (Number(point.v) - chart.yMin) / chart.ySpan) * plot.height,
     point,
+    t: new Date(point.t).getTime(),
   }));
-  if (xy.length > 1) {
-    const fill = ctx.createLinearGradient(0, plot.top, 0, plot.top + plot.height);
-    fill.addColorStop(0, "rgba(62, 182, 255, 0.28)");
-    fill.addColorStop(1, "rgba(62, 182, 255, 0.02)");
+  const broken = (left, right) => (chart.off || []).some((gap) => {
+    const from = new Date(gap.from).getTime();
+    const to = new Date(gap.to).getTime();
+    return from < right.t && to > left.t;
+  });
+  const segments = [];
+  let current = [];
+  xy.forEach((item, index) => {
+    if (index && broken(xy[index - 1], item)) {
+      if (current.length) segments.push(current);
+      current = [];
+    }
+    current.push(item);
+  });
+  if (current.length) segments.push(current);
+  segments.forEach((segment) => {
+    if (segment.length > 1) {
+      const fill = ctx.createLinearGradient(0, plot.top, 0, plot.top + plot.height);
+      fill.addColorStop(0, "rgba(62, 182, 255, 0.28)");
+      fill.addColorStop(1, "rgba(62, 182, 255, 0.02)");
+      ctx.beginPath();
+      segment.forEach((item, index) => index ? ctx.lineTo(item.x, item.y) : ctx.moveTo(item.x, item.y));
+      ctx.lineTo(segment[segment.length - 1].x, plot.top + plot.height);
+      ctx.lineTo(segment[0].x, plot.top + plot.height);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#3eb6ff";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    xy.forEach((item, index) => index ? ctx.lineTo(item.x, item.y) : ctx.moveTo(item.x, item.y));
-    ctx.lineTo(xy[xy.length - 1].x, plot.top + plot.height);
-    ctx.lineTo(xy[0].x, plot.top + plot.height);
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-  ctx.strokeStyle = "#3eb6ff";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  xy.forEach((item, index) => index ? ctx.lineTo(item.x, item.y) : ctx.moveTo(item.x, item.y));
-  ctx.stroke();
-  if (xy.length === 1) {
-    ctx.fillStyle = "#3eb6ff";
-    ctx.beginPath();
-    ctx.arc(xy[0].x, xy[0].y, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  if (hoverIndex >= 0 && xy[hoverIndex]) {
-    const item = xy[hoverIndex];
-    ctx.strokeStyle = "#8fd6ff";
+    segment.forEach((item, index) => index ? ctx.lineTo(item.x, item.y) : ctx.moveTo(item.x, item.y));
+    ctx.stroke();
+    if (segment.length === 1) {
+      ctx.fillStyle = "#3eb6ff";
+      ctx.beginPath();
+      ctx.arc(segment[0].x, segment[0].y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  if (hoverTime != null) {
+    const x = xAt(hoverTime);
+    ctx.strokeStyle = chartOffAt(chart, hoverTime) ? "#ff7b7b" : "#8fd6ff";
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.moveTo(item.x, plot.top);
-    ctx.lineTo(item.x, plot.top + plot.height);
+    ctx.moveTo(x, plot.top);
+    ctx.lineTo(x, plot.top + plot.height);
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+  if (hoverIndex >= 0 && xy[hoverIndex] && hoverTime != null && !chartOffAt(chart, hoverTime)) {
+    const item = xy[hoverIndex];
     ctx.fillStyle = "#e7eef5";
     ctx.beginPath();
     ctx.arc(item.x, item.y, 4.5, 0, Math.PI * 2);
@@ -426,16 +462,37 @@ function bindChartHover() {
   if (!canvas || !tip) return;
   canvas.onmousemove = (event) => {
     const chart = state.chart;
-    if (!chart || !chart.xy?.length) return;
+    if (!chart) return;
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left;
-    let best = 0;
-    chart.xy.forEach((item, index) => {
-      if (Math.abs(item.x - x) < Math.abs(chart.xy[best].x - x)) best = index;
-    });
-    paintChart(best);
-    const point = chart.points[best];
+    const plot = chart.plot;
+    if (x < plot.left || x > plot.left + plot.width) {
+      tip.hidden = true;
+      paintChart(-1);
+      return;
+    }
+    const time = chart.tMin + ((x - plot.left) / plot.width) * chart.tSpan;
+    const off = chartOffAt(chart, time);
+    let best = -1;
+    if (chart.xy?.length) {
+      best = 0;
+      chart.xy.forEach((item, index) => {
+        if (Math.abs(item.x - x) < Math.abs(chart.xy[best].x - x)) best = index;
+      });
+    }
+    paintChart(off ? -1 : best, time);
     tip.hidden = false;
+    if (off) {
+      tip.innerHTML = `<strong>Машина выключена</strong><br>Время: ${esc(chartTime(time))}<br>Показаний не было больше 3 минут`;
+      tip.style.left = `${Math.min(Math.max(x + 12, 8), rect.width - 220)}px`;
+      tip.style.top = "28px";
+      return;
+    }
+    if (best < 0) {
+      tip.hidden = true;
+      return;
+    }
+    const point = chart.points[best];
     tip.innerHTML = `<strong>${esc(chart.metric.title)}</strong><br>Время: ${esc(chartTime(point.t))}<br>Значение: ${esc(chartTick(Number(point.v)))} ${esc(chart.metric.unit)}`;
     const left = Math.min(Math.max(chart.xy[best].x + 12, 8), rect.width - 180);
     const top = Math.min(Math.max(chart.xy[best].y - 48, 8), rect.height - 72);
@@ -478,8 +535,12 @@ async function drawChart() {
   const pad = (yMax - yMin) * 0.08;
   yMin -= pad;
   yMax += pad;
-  let tMin = times.length ? Math.min(...times) : Date.now() - 3600_000;
-  let tMax = times.length ? Math.max(...times) : Date.now();
+  let tMin = new Date(data.from).getTime();
+  let tMax = new Date(data.to).getTime();
+  if (Number.isNaN(tMin) || Number.isNaN(tMax) || tMin === tMax) {
+    tMin = times.length ? Math.min(...times) : Date.now() - 3600_000;
+    tMax = times.length ? Math.max(...times) : Date.now();
+  }
   if (tMin === tMax) {
     tMin -= 60_000;
     tMax += 60_000;
@@ -489,7 +550,7 @@ async function drawChart() {
   yMin = Math.min(yMin, yTicks[0]);
   yMax = Math.max(yMax, yTicks[yTicks.length - 1]);
   const xTicks = [];
-  const xCount = cssWidth < 520 ? 3 : Math.min(6, Math.max(2, points.length || 2));
+  const xCount = cssWidth < 520 ? 3 : 6;
   for (let i = 0; i < xCount; i += 1) xTicks.push(tMin + (tSpan * i) / Math.max(xCount - 1, 1));
   state.chart = {
     canvas,
@@ -498,6 +559,7 @@ async function drawChart() {
     height: cssHeight,
     dpr,
     points,
+    off: data.off || [],
     metric: data.metric,
     plot,
     yMin,
@@ -513,7 +575,10 @@ async function drawChart() {
   const note = document.getElementById("chart-note");
   if (!points.length) {
     stats.innerHTML = "";
-    note.textContent = "За период нет точек";
+    const offCount = (data.off || []).length;
+    note.textContent = offCount
+      ? "За период нет точек. Красным отмечено время, когда машина считалась выключенной: показаний не было больше 3 минут."
+      : "За период нет точек";
     return;
   }
   const min = Math.min(...values);
@@ -526,7 +591,8 @@ async function drawChart() {
     ["Среднее", avg],
     ["Последнее", last],
   ].map(([title, value]) => `<div class="panel"><span class="muted">${title}</span><strong>${esc(chartTick(value))}</strong><span class="muted">${esc(data.metric.unit)}</span></div>`).join("");
-  note.textContent = `${data.metric.title}: ${points.length} точек с ${chartTime(points[0].t)} по ${chartTime(points[points.length - 1].t)}. Наведите курсор на график, чтобы увидеть время и значение.`;
+  const offCount = (data.off || []).length;
+  note.textContent = `${data.metric.title}: ${points.length} точек с ${chartTime(points[0].t)} по ${chartTime(points[points.length - 1].t)}. Наведите курсор на график, чтобы увидеть время и значение.${offCount ? " Красным отмечены периоды, когда машина считалась выключенной: показаний не было больше 3 минут." : ""}`;
 }
 
 function openDialog(title, body, onSave) {

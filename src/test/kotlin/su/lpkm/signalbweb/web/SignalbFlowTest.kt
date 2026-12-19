@@ -75,6 +75,15 @@ class SignalbFlowTest {
         mvc.perform(get("/api/vehicles/$vehicleId/series?metric=speed").cookie(cookie))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.points.length()").value(2))
+            .andExpect(jsonPath("$.off").isArray)
+
+        val gapFrom = java.time.Instant.now().minusSeconds(20 * 60)
+        val gapTo = java.time.Instant.now().plusSeconds(60)
+        mvc.perform(
+            get("/api/vehicles/$vehicleId/series?metric=speed&from=$gapFrom&to=$gapTo").cookie(cookie),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.off.length()").value(1))
 
         mvc.perform(get("/api/vehicles/$vehicleId/series?metric=ambientTemp").cookie(cookie))
             .andExpect(status().isOk)
