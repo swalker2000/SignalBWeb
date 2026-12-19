@@ -216,7 +216,11 @@ const panels = {
         <button type="submit">Показать</button>
       </form>
       <div class="live">${live || "<p class='muted'>Нет текущих показаний</p>"}</div>
-      <canvas id="chart" class="chart" width="960" height="280"></canvas>
+      <div class="chart-wrap">
+        <canvas id="chart" class="chart"></canvas>
+        <div id="chart-tip" class="chart-tip" hidden></div>
+      </div>
+      <div class="chart-stats" id="chart-stats"></div>
       <p class="muted" id="chart-note"></p>`;
   },
   async alerts() {
@@ -298,46 +302,231 @@ function drawMap() {
   setTimeout(() => map.invalidateSize(), 50);
 }
 
+function chartTick(value) {
+  const abs = Math.abs(value);
+  if (abs >= 100) return value.toFixed(0);
+  if (abs >= 10) return value.toFixed(1);
+  return value.toFixed(2);
+}
+
+function chartTime(value, compact = false) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  if (compact) return date.toLocaleString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function niceTicks(min, max, count) {
+  const span = max - min || 1;
+  const raw = span / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const start = Math.floor(min / step) * step;
+  const ticks = [];
+  for (let value = start; value <= max + step * 0.01; value += step) ticks.push(Number(value.toFixed(6)));
+  return ticks;
+}
+
+function paintChart(hoverIndex = -1) {
+  const chart = state.chart;
+  if (!chart) return;
+  const { canvas, ctx, width, height, dpr, points, metric, plot } = chart;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#0c1015";
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = "#2a3848";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(plot.left, plot.top, plot.width, plot.height);
+  ctx.font = "12px Segoe UI, sans-serif";
+  ctx.fillStyle = "#8e9bab";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  chart.yTicks.forEach((tick) => {
+    const y = plot.top + (1 - (tick - chart.yMin) / chart.ySpan) * plot.height;
+    ctx.strokeStyle = "#223040";
+    ctx.beginPath();
+    ctx.moveTo(plot.left, y);
+    ctx.lineTo(plot.left + plot.width, y);
+    ctx.stroke();
+    ctx.fillStyle = "#8e9bab";
+    ctx.fillText(chartTick(tick), plot.left - 8, y);
+  });
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  chart.xTicks.forEach((tick) => {
+    const x = plot.left + ((tick - chart.tMin) / chart.tSpan) * plot.width;
+    ctx.strokeStyle = "#223040";
+    ctx.beginPath();
+    ctx.moveTo(x, plot.top);
+    ctx.lineTo(x, plot.top + plot.height);
+    ctx.stroke();
+    ctx.fillStyle = "#8e9bab";
+    ctx.fillText(chartTime(tick, chart.width < 520).replace(",", ""), x, plot.top + plot.height + 8);
+  });
+  ctx.save();
+  ctx.translate(14, plot.top + plot.height / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = "#8fd6ff";
+  ctx.textAlign = "center";
+  ctx.fillText(`${metric.title}, ${metric.unit}`, 0, 0);
+  ctx.restore();
+  if (!points.length) return;
+  const xy = points.map((point) => ({
+    x: plot.left + ((new Date(point.t).getTime() - chart.tMin) / chart.tSpan) * plot.width,
+    y: plot.top + (1 - (Number(point.v) - chart.yMin) / chart.ySpan) * plot.height,
+    point,
+  }));
+  if (xy.length > 1) {
+    const fill = ctx.createLinearGradient(0, plot.top, 0, plot.top + plot.height);
+    fill.addColorStop(0, "rgba(62, 182, 255, 0.28)");
+    fill.addColorStop(1, "rgba(62, 182, 255, 0.02)");
+    ctx.beginPath();
+    xy.forEach((item, index) => index ? ctx.lineTo(item.x, item.y) : ctx.moveTo(item.x, item.y));
+    ctx.lineTo(xy[xy.length - 1].x, plot.top + plot.height);
+    ctx.lineTo(xy[0].x, plot.top + plot.height);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#3eb6ff";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  xy.forEach((item, index) => index ? ctx.lineTo(item.x, item.y) : ctx.moveTo(item.x, item.y));
+  ctx.stroke();
+  if (xy.length === 1) {
+    ctx.fillStyle = "#3eb6ff";
+    ctx.beginPath();
+    ctx.arc(xy[0].x, xy[0].y, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (hoverIndex >= 0 && xy[hoverIndex]) {
+    const item = xy[hoverIndex];
+    ctx.strokeStyle = "#8fd6ff";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(item.x, plot.top);
+    ctx.lineTo(item.x, plot.top + plot.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#e7eef5";
+    ctx.beginPath();
+    ctx.arc(item.x, item.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#3eb6ff";
+    ctx.stroke();
+  }
+  chart.xy = xy;
+}
+
+function bindChartHover() {
+  const canvas = document.getElementById("chart");
+  const tip = document.getElementById("chart-tip");
+  if (!canvas || !tip) return;
+  canvas.onmousemove = (event) => {
+    const chart = state.chart;
+    if (!chart || !chart.xy?.length) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    let best = 0;
+    chart.xy.forEach((item, index) => {
+      if (Math.abs(item.x - x) < Math.abs(chart.xy[best].x - x)) best = index;
+    });
+    paintChart(best);
+    const point = chart.points[best];
+    tip.hidden = false;
+    tip.innerHTML = `<strong>${esc(chart.metric.title)}</strong><br>Время: ${esc(chartTime(point.t))}<br>Значение: ${esc(chartTick(Number(point.v)))} ${esc(chart.metric.unit)}`;
+    const left = Math.min(Math.max(chart.xy[best].x + 12, 8), rect.width - 180);
+    const top = Math.min(Math.max(chart.xy[best].y - 48, 8), rect.height - 72);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
+  };
+  canvas.onmouseleave = () => {
+    tip.hidden = true;
+    paintChart(-1);
+  };
+}
+
 async function drawChart() {
   const canvas = document.getElementById("chart");
   if (!canvas) return;
   const form = document.getElementById("chart-form");
   const vehicleId = form.vehicleId.value;
   if (!vehicleId) return;
-  const metric = form.metric.value;
+  const metricKey = form.metric.value;
   const from = isoFromLocal(form.from.value);
   const to = isoFromLocal(form.to.value);
-  const data = await api(`/api/vehicles/${vehicleId}/series?metric=${encodeURIComponent(metric)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+  const data = await api(`/api/vehicles/${vehicleId}/series?metric=${encodeURIComponent(metricKey)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
   const points = data.points || [];
-  const ctx = canvas.getContext("2d");
-  const width = canvas.width;
-  const height = canvas.height;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = "#0c1015";
-  ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = "#2a3848";
-  ctx.strokeRect(40, 16, width - 56, height - 48);
-  document.getElementById("chart-note").textContent = points.length
-    ? `${data.metric.title}, ${data.metric.unit}: ${points.length} точек`
-    : "За период нет точек";
-  if (!points.length) return;
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const cssWidth = Math.max(320, Math.floor(rect.width));
+  const cssHeight = 360;
+  canvas.width = Math.floor(cssWidth * dpr);
+  canvas.height = Math.floor(cssHeight * dpr);
+  canvas.style.height = `${cssHeight}px`;
+  const plot = { left: 64, top: 18, width: cssWidth - 84, height: cssHeight - 62 };
   const values = points.map((point) => Number(point.v));
+  const times = points.map((point) => new Date(point.t).getTime()).filter((value) => !Number.isNaN(value));
+  let yMin = values.length ? Math.min(...values) : 0;
+  let yMax = values.length ? Math.max(...values) : 1;
+  if (yMin === yMax) {
+    yMin -= 1;
+    yMax += 1;
+  }
+  const pad = (yMax - yMin) * 0.08;
+  yMin -= pad;
+  yMax += pad;
+  let tMin = times.length ? Math.min(...times) : Date.now() - 3600_000;
+  let tMax = times.length ? Math.max(...times) : Date.now();
+  if (tMin === tMax) {
+    tMin -= 60_000;
+    tMax += 60_000;
+  }
+  const tSpan = Math.max(tMax - tMin, 1);
+  const yTicks = niceTicks(yMin, yMax, 5);
+  yMin = Math.min(yMin, yTicks[0]);
+  yMax = Math.max(yMax, yTicks[yTicks.length - 1]);
+  const xTicks = [];
+  const xCount = cssWidth < 520 ? 3 : Math.min(6, Math.max(2, points.length || 2));
+  for (let i = 0; i < xCount; i += 1) xTicks.push(tMin + (tSpan * i) / Math.max(xCount - 1, 1));
+  state.chart = {
+    canvas,
+    ctx: canvas.getContext("2d"),
+    width: cssWidth,
+    height: cssHeight,
+    dpr,
+    points,
+    metric: data.metric,
+    plot,
+    yMin,
+    ySpan: yMax - yMin || 1,
+    tMin,
+    tSpan,
+    yTicks,
+    xTicks,
+  };
+  paintChart(-1);
+  bindChartHover();
+  const stats = document.getElementById("chart-stats");
+  const note = document.getElementById("chart-note");
+  if (!points.length) {
+    stats.innerHTML = "";
+    note.textContent = "За период нет точек";
+    return;
+  }
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = max - min || 1;
-  ctx.strokeStyle = "#3eb6ff";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  points.forEach((point, index) => {
-    const x = 40 + (index / Math.max(points.length - 1, 1)) * (width - 56);
-    const y = 16 + (1 - (Number(point.v) - min) / span) * (height - 48);
-    if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-  ctx.fillStyle = "#8e9bab";
-  ctx.font = "12px sans-serif";
-  ctx.fillText(String(max.toFixed(1)), 4, 24);
-  ctx.fillText(String(min.toFixed(1)), 4, height - 36);
+  const avg = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const last = values[values.length - 1];
+  stats.innerHTML = [
+    ["Минимум", min],
+    ["Максимум", max],
+    ["Среднее", avg],
+    ["Последнее", last],
+  ].map(([title, value]) => `<div class="panel"><span class="muted">${title}</span><strong>${esc(chartTick(value))}</strong><span class="muted">${esc(data.metric.unit)}</span></div>`).join("");
+  note.textContent = `${data.metric.title}: ${points.length} точек с ${chartTime(points[0].t)} по ${chartTime(points[points.length - 1].t)}. Наведите курсор на график, чтобы увидеть время и значение.`;
 }
 
 function openDialog(title, body, onSave) {

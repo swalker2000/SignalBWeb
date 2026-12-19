@@ -317,12 +317,41 @@ code, .mono { font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, mono
   .side { border-right: 0; border-bottom: 1px solid var(--line); }
   .side nav { grid-template-columns: repeat(2, 1fr); }
 }
+.chart-wrap {
+  position: relative;
+  margin-top: 0.4rem;
+}
 .chart {
   width: 100%;
-  height: 280px;
+  height: 360px;
   background: #0c1015;
   border: 1px solid var(--line);
   display: block;
+  cursor: crosshair;
+}
+.chart-tip {
+  position: absolute;
+  min-width: 168px;
+  padding: 0.55rem 0.7rem;
+  background: #171e26;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  pointer-events: none;
+  box-shadow: var(--shadow);
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.chart-tip strong { color: var(--accent-2); }
+.chart-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 0.8rem 0 0.4rem;
+}
+.chart-stats .panel { padding: 0.75rem 0.85rem; }
+.chart-stats strong { display: block; font-size: 1.25rem; letter-spacing: 0.04em; }
+@media (max-width: 860px) {
+  .chart-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .live {
   display: grid;
