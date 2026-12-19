@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход — SignalB</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#080a0c">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="panel login-box">
+    <a class="brand" href="/">
+      <img src="/logo.svg" alt="">
+      <span>SIGNALB</span>
+    </a>
+    <h1>Вход администратора</h1>
+    <div id="error"></div>
+    <form class="form" id="password-form">
+      <label>Логин
+        <input name="login" autocomplete="username" autofocus required>
+      </label>
+      <label>Пароль
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p><button type="submit">Войти</button></p>
+    </form>
+    <p class="muted" id="dev-hint" hidden>Локальный стенд без бота принимает код из SIGNALB_DEV_LOGIN_CODE.</p>
+    <form class="form" id="code-form">
+      <label>Локальный код
+        <input name="code" autocomplete="one-time-code">
+      </label>
+      <p><button type="submit" class="ghost">Войти по коду</button></p>
+    </form>
+    <p class="muted">Первый раз? <a href="/register.html">Регистрация по коду</a></p>
+    <p class="muted">Забыли пароль? <a href="/recover.html">Восстановить</a></p>
+  </div>
+  <script>
+    const errorBox = document.getElementById("error");
+    function showError(text) {
+      errorBox.className = text ? "error" : "";
+      errorBox.textContent = text || "";
+    }
+    async function enter(body) {
+      showError("");
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showError(payload.error || "Не удалось войти");
+        return;
+      }
+      location.href = "/app.html";
+    }
+    fetch("/api/public/config").then(r => r.json()).then(cfg => {
+      if (cfg.devLogin) document.getElementById("dev-hint").hidden = false;
+    }).catch(() => {});
+    document.getElementById("password-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      enter({ login: data.get("login"), password: data.get("password") });
+    });
+    document.getElementById("code-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      enter({ code: new FormData(event.target).get("code") });
+    });
+  </script>
+</body>
+</html>

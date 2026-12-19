@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Регистрация — SignalB</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#080a0c">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <form class="panel login-box" id="form">
+    <a class="brand" href="/">
+      <img src="/logo.svg" alt="">
+      <span>SIGNALB</span>
+    </a>
+    <h1>Регистрация администратора</h1>
+    <p class="muted">Код выдаёт Telegram-бот командой /start или суперадмин. После регистрации он сгорает. Логин должен быть уникальным.</p>
+    <div id="error"></div>
+    <label>Код регистрации
+      <input name="code" autocomplete="one-time-code" autofocus required>
+    </label>
+    <label>Имя
+      <input name="name" autocomplete="name" required>
+    </label>
+    <label>Логин
+      <input name="login" autocomplete="username" required minlength="3" maxlength="32">
+    </label>
+    <label>Пароль
+      <input name="password" type="password" autocomplete="new-password" required minlength="8">
+    </label>
+    <label>Пароль ещё раз
+      <input name="passwordAgain" type="password" autocomplete="new-password" required minlength="8">
+    </label>
+    <p><button type="submit">Зарегистрироваться</button></p>
+    <p class="muted">Кабинет уже есть? <a href="/login.html">Войти</a></p>
+  </form>
+  <script>
+    const errorBox = document.getElementById("error");
+    document.getElementById("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      const password = data.get("password");
+      const passwordAgain = data.get("passwordAgain");
+      if (password !== passwordAgain) {
+        errorBox.className = "error";
+        errorBox.textContent = "Пароли не совпадают";
+        return;
+      }
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: data.get("code"),
+          name: data.get("name"),
+          login: data.get("login"),
+          password,
+          passwordAgain
+        })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        errorBox.className = "error";
+        errorBox.textContent = body.error || "Не удалось зарегистрироваться";
+        return;
+      }
+      location.href = "/app.html";
+    });
+  </script>
+</body>
+</html>

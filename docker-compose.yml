@@ -1,0 +1,66 @@
+services:
+  signalb-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: signalb
+      POSTGRES_USER: signalb
+      POSTGRES_PASSWORD: ${SIGNALB_DB_PASSWORD:-signalb}
+    volumes:
+      - signalb-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U signalb -d signalb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    networks: [signalb]
+
+  signalb:
+    build: .
+    depends_on:
+      signalb-db:
+        condition: service_healthy
+      telegram-gw:
+        condition: service_started
+    environment:
+      SERVER_PORT: "6070"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://signalb-db:5432/signalb
+      SPRING_DATASOURCE_USERNAME: signalb
+      SPRING_DATASOURCE_PASSWORD: ${SIGNALB_DB_PASSWORD:-signalb}
+      SIGNALB_SESSION_SECRET: ${SIGNALB_SESSION_SECRET:-dev-only-session-secret-change-me}
+      SIGNALB_DEV_LOGIN: ${SIGNALB_DEV_LOGIN:-true}
+      SIGNALB_DEV_LOGIN_CODE: ${SIGNALB_DEV_LOGIN_CODE:-signalb-dev}
+      SIGNALB_SUPER_LOGIN: ${SIGNALB_SUPER_LOGIN:-}
+      SIGNALB_SUPER_PASSWORD: ${SIGNALB_SUPER_PASSWORD:-}
+      SIGNALB_PUBLIC_URL: ${SIGNALB_PUBLIC_URL:-http://localhost:6070}
+      TELEGRAM_ENABLED: "true"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_API_BASE: http://telegram-gw:8080
+    ports:
+      - "${SIGNALB_PORT:-6070}:6070"
+    restart: unless-stopped
+    networks: [signalb]
+
+  telegram-gw:
+    build:
+      context: .
+      dockerfile: docker/telegram-gw/Dockerfile
+    cap_add:
+      - NET_ADMIN
+    privileged: true
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - ./cert:/config:ro
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+    restart: unless-stopped
+    networks: [signalb]
+
+volumes:
+  signalb-pg:
+
+networks:
+  signalb:
+    driver: bridge

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Восстановление пароля — SignalB</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#080a0c">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <form class="panel login-box" id="form">
+    <a class="brand" href="/">
+      <img src="/logo.svg" alt="">
+      <span>SIGNALB</span>
+    </a>
+    <h1>Восстановление пароля</h1>
+    <p class="muted">Повторная команда /start в Telegram присылает одноразовый код. Он живёт 30 минут.</p>
+    <div id="error"></div>
+    <label>Код восстановления
+      <input name="code" autocomplete="one-time-code" autofocus required>
+    </label>
+    <label>Новый пароль
+      <input name="password" type="password" autocomplete="new-password" required minlength="8">
+    </label>
+    <label>Пароль ещё раз
+      <input name="passwordAgain" type="password" autocomplete="new-password" required minlength="8">
+    </label>
+    <p><button type="submit">Сохранить пароль</button></p>
+    <p class="muted"><a href="/login.html">Вернуться ко входу</a></p>
+  </form>
+  <script>
+    const errorBox = document.getElementById("error");
+    document.getElementById("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      const response = await fetch("/api/auth/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: data.get("code"),
+          password: data.get("password"),
+          passwordAgain: data.get("passwordAgain")
+        })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        errorBox.className = "error";
+        errorBox.textContent = body.error || "Не удалось сменить пароль";
+        return;
+      }
+      location.href = "/app.html";
+    });
+  </script>
+</body>
+</html>

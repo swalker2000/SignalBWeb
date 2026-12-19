@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Суперадмин — SignalB</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#080a0c">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="/">
+        <img src="/logo.svg" alt="">
+        <span>SIGNALB</span>
+      </a>
+      <nav class="nav">
+        <button type="button" class="ghost" id="logout" hidden>Выйти</button>
+      </nav>
+    </header>
+    <h1 id="title">Коды регистрации</h1>
+    <p class="lede" id="lede">Код хранится в базе, срока действия нет. После регистрации он сгорает.</p>
+    <div id="error"></div>
+
+    <form class="panel form" id="login" style="max-width: 28rem">
+      <label>Логин
+        <input name="login" autocomplete="username" required>
+      </label>
+      <label>Пароль
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <p><button type="submit">Войти</button></p>
+    </form>
+
+    <section id="desk" hidden>
+      <div class="switch" id="switch" role="tablist"></div>
+      <div id="catalog"></div>
+    </section>
+  </div>
+  <script>
+    const errorBox = document.getElementById("error");
+    const loginForm = document.getElementById("login");
+    const desk = document.getElementById("desk");
+    const logout = document.getElementById("logout");
+    const catalog = document.getElementById("catalog");
+    const title = document.getElementById("title");
+    const lede = document.getElementById("lede");
+    let overview = null;
+    let current = "codes";
+
+    const tabs = [
+      { id: "codes", title: "Коды", lede: "Код хранится в базе, срока действия нет. После регистрации он сгорает." },
+      { id: "administrators", title: "Администраторы", lede: "Все учётные записи кабинета. Можно править логин и имя или удалить запись." },
+      { id: "organizations", title: "Организации", lede: "Организации, владельцы и состав администраторов." },
+      { id: "vehicles", title: "Автомобили", lede: "Марка, госномер, autoLogin и числовой id." },
+      { id: "alerts", title: "Алерты", lede: "Последние сто срабатываний порогов." }
+    ];
+
+    function showError(text) {
+      errorBox.className = text ? "error" : "";
+      errorBox.textContent = text || "";
+    }
+
+    function stamp(value) {
+      if (!value) return "—";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ru-RU");
+    }
+
+    function join(values) {
+      return values && values.length ? values.join(", ") : "—";
+    }
+
+    function table(headers, rows) {
+      const panel = document.createElement("div");
+      panel.className = "panel scroll";
+      const table = document.createElement("table");
+      const head = document.createElement("tr");
+      for (const header of headers) {
+        const cell = document.createElement("th");
+        cell.textContent = header;
+        head.append(cell);
+      }
+      const thead = document.createElement("thead");
+      thead.append(head);
+      const body = document.createElement("tbody");
+      if (rows.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = headers.length;
+        td.textContent = "Пока нет";
+        tr.append(td);
+        body.append(tr);
+      } else {
+        for (const row of rows) {
+          const tr = document.createElement("tr");
+          for (const value of row) {
+            const td = document.createElement("td");
+            if (value instanceof Node) td.append(value); else td.textContent = value == null || value === "" ? "—" : String(value);
+            tr.append(td);
+          }
+          body.append(tr);
+        }
+      }
+      table.append(thead, body);
+      panel.append(table);
+      return panel;
+    }
+
+    function actions(onEdit, onDelete) {
+      const box = document.createElement("div");
+      box.className = "row-actions";
+      if (onEdit) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "ghost";
+        edit.textContent = "Редактировать";
+        edit.addEventListener("click", onEdit);
+        box.append(edit);
+      }
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "danger";
+      remove.textContent = "Удалить";
+      remove.addEventListener("click", onDelete);
+      box.append(remove);
+      return box;
+    }
+
+    async function send(path, options) {
+      const response = await fetch(path, options);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "Ошибка запроса");
+      return body;
+    }
+
+    function renderCodes(body) {
+      const rows = body.map((code) => {
+        const state = code.used
+          ? "использован" + (code.administratorName ? ", " + code.administratorName : "")
+          : "свободен";
+        const cell = document.createElement("span");
+        if (!code.used) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "ghost";
+          button.textContent = "Удалить";
+          button.addEventListener("click", () => revoke(code.id));
+          cell.append(button);
+        }
+        return [code.code, stamp(code.createdAt), state, cell];
+      });
+      const panel = table(["Код", "Создан", "Состояние", ""], rows);
+      const create = document.createElement("p");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.id = "create";
+      button.textContent = "Новый код";
+      button.addEventListener("click", createCode);
+      create.append(button);
+      catalog.replaceChildren(create, panel);
+    }
+
+    function renderOverview() {
+      const data = overview || {};
+      const views = {
+        administrators: table(
+          ["Логин", "Имя", "Telegram", "Организации", "Создан", ""],
+          (data.administrators || []).map((item) => [
+            item.login, item.displayName, item.telegramUsername, join(item.organizations), stamp(item.createdAt),
+            actions(
+              async () => {
+                const login = prompt("Логин", item.login || "");
+                if (login == null) return;
+                const displayName = prompt("Имя", item.displayName || "");
+                if (displayName == null) return;
+                try {
+                  await send("/api/super/administrators/" + item.id, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ login, displayName })
+                  });
+                  await loadOverview();
+                } catch (error) { showError(error.message); }
+              },
+              async () => {
+                if (!confirm("Удалить администратора?")) return;
+                try {
+                  await send("/api/super/administrators/" + item.id, { method: "DELETE" });
+                  await loadOverview();
+                } catch (error) { showError(error.message); }
+              }
+            )
+          ])
+        ),
+        organizations: table(
+          ["Название", "Владелец", "Администраторы", "Машин", "Создана", ""],
+          (data.organizations || []).map((item) => [
+            item.name, item.owner, join(item.admins), item.vehicles, stamp(item.createdAt),
+            actions(
+              async () => {
+                const name = prompt("Название", item.name || "");
+                if (name == null) return;
+                try {
+                  await send("/api/super/organizations/" + item.id, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name })
+                  });
+                  await loadOverview();
+                } catch (error) { showError(error.message); }
+              },
+              async () => {
+                if (!confirm("Удалить организацию и её автомобили?")) return;
+                try {
+                  await send("/api/super/organizations/" + item.id, { method: "DELETE" });
+                  await loadOverview();
+                } catch (error) { showError(error.message); }
+              }
+            )
+          ])
+        ),
+        vehicles: table(
+          ["id", "Организация", "Марка", "Госномер", "autoLogin", "OBD", ""],
+          (data.vehicles || []).map((item) => [
+            item.id, item.organization, item.brand, item.plate, item.autoLogin, item.obdAvailable ? "да" : "нет",
+            actions(
+              async () => {
+                const brand = prompt("Марка", item.brand || "");
+                if (brand == null) return;
+                const plate = prompt("Госномер", item.plate || "");
+                if (plate == null) return;
+                const autoLogin = prompt("autoLogin", item.autoLogin || "");
+                if (autoLogin == null) return;
+                try {
+                  await send("/api/super/vehicles/" + item.id, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ brand, plate, autoLogin })
+                  });
+                  await loadOverview();
+                } catch (error) { showError(error.message); }
+              },
+              async () => {
+                if (!confirm("Удалить автомобиль?")) return;
+                try {
+                  await send("/api/super/vehicles/" + item.id, { method: "DELETE" });
+                  await loadOverview();
+                } catch (error) { showError(error.message); }
+              }
+            )
+          ])
+        ),
+        alerts: table(
+          ["Время", "Организация", "Госномер", "Показание", "Значение", "Порог"],
+          (data.alerts || []).map((item) => [
+            stamp(item.happenedAt), item.organization, item.plate, item.metric, item.value, item.threshold
+          ])
+        )
+      };
+      catalog.replaceChildren(views[current]);
+    }
+
+    async function loadCodes() {
+      const response = await fetch("/api/super/codes");
+      if (response.status === 401) {
+        loginForm.hidden = false;
+        desk.hidden = true;
+        logout.hidden = true;
+        return false;
+      }
+      const body = await response.json().catch(() => []);
+      if (!response.ok) {
+        showError(body.error || "Не удалось открыть список");
+        return false;
+      }
+      loginForm.hidden = true;
+      desk.hidden = false;
+      logout.hidden = false;
+      if (current === "codes") renderCodes(body);
+      return true;
+    }
+
+    async function loadOverview() {
+      const response = await fetch("/api/super/overview");
+      if (response.status === 401) {
+        loginForm.hidden = false;
+        desk.hidden = true;
+        logout.hidden = true;
+        overview = null;
+        return;
+      }
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showError(body.error || "Не удалось открыть обзор");
+        return;
+      }
+      overview = body;
+      if (current !== "codes") renderOverview();
+    }
+
+    async function show(id) {
+      current = id;
+      const tab = tabs.find((item) => item.id === id);
+      title.textContent = tab.title;
+      lede.textContent = tab.lede;
+      document.querySelectorAll("#switch button").forEach((button) => {
+        button.setAttribute("aria-selected", button.dataset.id === id ? "true" : "false");
+      });
+      showError("");
+      if (id === "codes") {
+        await loadCodes();
+      } else {
+        catalog.replaceChildren();
+        await loadOverview();
+      }
+    }
+
+    function buildSwitch() {
+      const bar = document.getElementById("switch");
+      bar.replaceChildren();
+      for (const tab of tabs) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.id = tab.id;
+        button.textContent = tab.title;
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-selected", tab.id === current ? "true" : "false");
+        button.addEventListener("click", () => show(tab.id));
+        bar.append(button);
+      }
+    }
+
+    async function revoke(id) {
+      showError("");
+      const response = await fetch("/api/super/codes/" + id, { method: "DELETE" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showError(body.error || "Не удалось удалить код");
+        return;
+      }
+      loadCodes();
+    }
+
+    async function createCode() {
+      showError("");
+      const response = await fetch("/api/super/codes", { method: "POST" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showError(body.error || "Не удалось создать код");
+        return;
+      }
+      loadCodes();
+    }
+
+    loginForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      showError("");
+      const data = new FormData(loginForm);
+      const response = await fetch("/api/super/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login: data.get("login"), password: data.get("password") })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showError(body.error || "Не удалось войти");
+        return;
+      }
+      loginForm.reset();
+      show("codes");
+    });
+
+    logout.addEventListener("click", async () => {
+      await fetch("/api/super/logout", { method: "POST" });
+      overview = null;
+      current = "codes";
+      title.textContent = tabs[0].title;
+      lede.textContent = tabs[0].lede;
+      loadCodes();
+    });
+
+    buildSwitch();
+    loadCodes();
+  </script>
+</body>
+</html>

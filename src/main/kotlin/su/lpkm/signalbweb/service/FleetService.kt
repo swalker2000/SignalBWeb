@@ -1,0 +1,358 @@
+package su.lpkm.signalbweb.service
+
+import org.springframework.data.domain.PageRequest
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import su.lpkm.signalbweb.domain.Administrator
+import su.lpkm.signalbweb.domain.AlertRule
+import su.lpkm.signalbweb.domain.Metric
+import su.lpkm.signalbweb.domain.TelemetrySample
+import su.lpkm.signalbweb.domain.Vehicle
+import su.lpkm.signalbweb.domain.valueOf
+import su.lpkm.signalbweb.repo.AlertEventRepository
+import su.lpkm.signalbweb.repo.AlertRuleRepository
+import su.lpkm.signalbweb.repo.TelemetrySampleRepository
+import su.lpkm.signalbweb.repo.VehicleRepository
+import su.lpkm.signalbweb.web.ApiException
+import java.time.Instant
+import java.time.format.DateTimeParseException
+
+@Service
+class FleetService(
+    private val directory: DirectoryService,
+    private val vehicles: VehicleRepository,
+    private val samples: TelemetrySampleRepository,
+    private val rules: AlertRuleRepository,
+    private val alerts: AlertEventRepository,
+) {
+    @Transactional(readOnly = true)
+    fun vehiclesOf(admin: Administrator, organizationId: Long): List<Map<String, Any?>> {
+        directory.requireOrganization(admin, organizationId)
+        return vehicles.findByOrganizationId(organizationId).sortedBy { it.plate }.map { vehicleDto(it) }
+    }
+
+    @Transactional
+    fun createVehicle(
+        admin: Administrator,
+        organizationId: Long,
+        brand: String,
+        plate: String,
+        autoLogin: String,
+    ): Map<String, Any?> {
+        val organization = directory.requireOrganization(admin, organizationId)
+        val vehicle = Vehicle(organization = organization)
+        applyVehicleFields(vehicle, brand, plate, autoLogin)
+        return vehicleDto(vehicles.save(vehicle))
+    }
+
+    @Transactional
+    fun updateVehicle(admin: Administrator, vehicleId: Long, brand: String, plate: String, autoLogin: String): Map<String, Any?> {
+        val vehicle = requireVehicle(admin, vehicleId)
+        applyVehicleFields(vehicle, brand, plate, autoLogin)
+        return vehicleDto(vehicle)
+    }
+
+    @Transactional
+    fun deleteVehicle(admin: Administrator, vehicleId: Long) {
+        deleteVehicleInternal(requireVehicle(admin, vehicleId))
+    }
+
+    @Transactional
+    fun deleteVehicleInternal(vehicle: Vehicle) {
+        alerts.deleteByVehicleId(vehicle.id)
+        rules.deleteByVehicleId(vehicle.id)
+        samples.deleteByVehicleId(vehicle.id)
+        vehicles.delete(vehicle)
+    }
+
+    fun applyVehicleFields(vehicle: Vehicle, brand: String, plate: String, autoLogin: String) {
+        val nextBrand = required(brand, "марку автомобиля")
+        val nextPlate = normalizePlate(plate)
+        val nextLogin = normalizeAutoLogin(autoLogin)
+        val samePlate = vehicles.findByOrganizationIdAndPlateIgnoreCase(vehicle.organization.id, nextPlate)
+        if (samePlate != null && samePlate.id != vehicle.id) {
+            throw ApiException(409, "Автомобиль с таким госномером уже есть в организации")
+        }
+        val sameLogin = vehicles.findByAutoLoginIgnoreCase(nextLogin)
+        if (sameLogin != null && sameLogin.id != vehicle.id) {
+            throw ApiException(409, "Такой autoLogin уже занят")
+        }
+        vehicle.brand = nextBrand
+        vehicle.plate = nextPlate
+        vehicle.autoLogin = nextLogin
+    }
+
+    @Transactional(readOnly = true)
+    fun latest(admin: Administrator, vehicleId: Long): Map<String, Any?> {
+        val vehicle = requireVehicle(admin, vehicleId)
+        val sample = samples.findFirstByVehicleIdOrderByRecordedAtDesc(vehicle.id)
+        return mapOf(
+            "vehicle" to vehicleDto(vehicle),
+            "sample" to sample?.let { sampleDto(it) },
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun series(
+        admin: Administrator,
+        vehicleId: Long,
+        metricKey: String,
+        fromRaw: String?,
+        toRaw: String?,
+    ): Map<String, Any?> {
+        val vehicle = requireVehicle(admin, vehicleId)
+        val metric = Metric.byKey(metricKey) ?: throw ApiException(400, "Неизвестное показание")
+        val to = parseInstant(toRaw) ?: Instant.now()
+        val from = parseInstant(fromRaw) ?: to.minusSeconds(6 * 3600)
+        if (!from.isBefore(to)) throw ApiException(400, "Начало периода должно быть раньше конца")
+        val points = downsample(
+            samples.findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicle.id, from, to)
+                .mapNotNull { sample ->
+                    val value = sample.valueOf(metric) ?: return@mapNotNull null
+                    mapOf("t" to sample.recordedAt.toString(), "v" to value)
+                },
+        )
+        return mapOf(
+            "vehicle" to vehicleDto(vehicle),
+            "metric" to metricDto(metric),
+            "from" to from.toString(),
+            "to" to to.toString(),
+            "points" to points,
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun track(
+        admin: Administrator,
+        vehicleId: Long,
+        fromRaw: String?,
+        toRaw: String?,
+    ): Map<String, Any?> {
+        val vehicle = requireVehicle(admin, vehicleId)
+        val to = parseInstant(toRaw) ?: Instant.now()
+        val from = parseInstant(fromRaw) ?: to.minusSeconds(6 * 3600)
+        if (!from.isBefore(to)) throw ApiException(400, "Начало периода должно быть раньше конца")
+        val points = downsample(
+            samples.findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicle.id, from, to)
+                .mapNotNull { sample ->
+                    val latitude = sample.latitude ?: return@mapNotNull null
+                    val longitude = sample.longitude ?: return@mapNotNull null
+                    mapOf(
+                        "t" to sample.recordedAt.toString(),
+                        "latitude" to latitude,
+                        "longitude" to longitude,
+                        "speed" to sample.speed,
+                    )
+                },
+            1200,
+        )
+        return mapOf(
+            "vehicle" to vehicleDto(vehicle),
+            "from" to from.toString(),
+            "to" to to.toString(),
+            "points" to points,
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun rulesOf(admin: Administrator, vehicleId: Long): List<Map<String, Any?>> {
+        requireVehicle(admin, vehicleId)
+        return rules.findByVehicleId(vehicleId).sortedBy { it.metric.ordinal }.map { ruleDto(it) }
+    }
+
+    @Transactional
+    fun saveRule(admin: Administrator, vehicleId: Long, metricKey: String, threshold: Double, enabled: Boolean): Map<String, Any?> {
+        val vehicle = requireVehicle(admin, vehicleId)
+        val metric = Metric.byKey(metricKey) ?: throw ApiException(400, "Неизвестное показание")
+        val rule = rules.findByVehicleIdAndMetric(vehicle.id, metric) ?: AlertRule(vehicle = vehicle, metric = metric)
+        rule.threshold = threshold
+        rule.enabled = enabled
+        return ruleDto(rules.save(rule))
+    }
+
+    @Transactional
+    fun deleteRule(admin: Administrator, ruleId: Long) {
+        val rule = rules.findById(ruleId).orElseThrow { ApiException(404, "Правило не найдено") }
+        requireVehicle(admin, rule.vehicle.id)
+        alerts.detachRule(rule.id)
+        rules.delete(rule)
+    }
+
+    @Transactional(readOnly = true)
+    fun alertsOf(
+        admin: Administrator,
+        organizationId: Long,
+        fromRaw: String?,
+        toRaw: String?,
+    ): Map<String, Any?> {
+        directory.requireOrganization(admin, organizationId)
+        val to = parseInstant(toRaw) ?: Instant.now()
+        val from = parseInstant(fromRaw) ?: to.minusSeconds(24 * 3600)
+        val events = alerts.findByVehicleOrganizationIdAndHappenedAtBetweenOrderByHappenedAtDesc(organizationId, from, to)
+        val cars = linkedMapOf<Long, MutableMap<String, Any?>>()
+        for (event in events) {
+            val bucket = cars.getOrPut(event.vehicle.id) {
+                mutableMapOf(
+                    "vehicle" to vehicleDto(event.vehicle),
+                    "count" to 0,
+                    "lastAt" to event.happenedAt.toString(),
+                    "metrics" to linkedSetOf<String>(),
+                )
+            }
+            bucket["count"] = (bucket["count"] as Int) + 1
+            @Suppress("UNCHECKED_CAST")
+            (bucket["metrics"] as MutableSet<String>).add(event.metric.title)
+        }
+        return mapOf(
+            "from" to from.toString(),
+            "to" to to.toString(),
+            "vehicles" to cars.values.map { item ->
+                item["metrics"] = (item["metrics"] as Set<*>).toList()
+                item
+            },
+            "events" to events.take(300).map { alertDto(it) },
+        )
+    }
+
+    @Transactional(readOnly = true)
+    fun vehicleAlerts(admin: Administrator, vehicleId: Long, fromRaw: String?, toRaw: String?): List<Map<String, Any?>> {
+        requireVehicle(admin, vehicleId)
+        val to = parseInstant(toRaw) ?: Instant.now()
+        val from = parseInstant(fromRaw) ?: to.minusSeconds(24 * 3600)
+        return alerts.findByVehicleIdAndHappenedAtBetweenOrderByHappenedAtDesc(
+            vehicleId,
+            from,
+            to,
+            PageRequest.of(0, 200),
+        ).map { alertDto(it) }
+    }
+
+    @Transactional(readOnly = true)
+    fun requireVehicle(admin: Administrator, vehicleId: Long): Vehicle {
+        val vehicle = vehicles.findById(vehicleId).orElseThrow { ApiException(404, "Автомобиль не найден") }
+        directory.requireOrganization(admin, vehicle.organization.id)
+        vehicle.organization.name
+        return vehicle
+    }
+
+    @Transactional(readOnly = true)
+    fun vehicleForDevice(admin: Administrator, vehicleId: Long): Vehicle = requireVehicle(admin, vehicleId)
+
+    @Transactional(readOnly = true)
+    fun vehicleDtoForDevice(admin: Administrator, vehicleId: Long): Map<String, Any?> =
+        vehicleDto(requireVehicle(admin, vehicleId))
+
+    @Transactional(readOnly = true)
+    fun vehicleByAutoLogin(admin: Administrator, autoLogin: String): Vehicle {
+        val vehicle = vehicles.findByAutoLoginIgnoreCase(normalizeAutoLogin(autoLogin))
+            ?: throw ApiException(404, "Автомобиль с таким autoLogin не найден")
+        directory.requireOrganization(admin, vehicle.organization.id)
+        vehicle.organization.name
+        return vehicle
+    }
+
+    @Transactional(readOnly = true)
+    fun vehicleDtoByAutoLogin(admin: Administrator, autoLogin: String): Map<String, Any?> =
+        vehicleDto(vehicleByAutoLogin(admin, autoLogin))
+
+    @Transactional(readOnly = true)
+    fun vehicleDto(vehicle: Vehicle) = mapOf(
+        "id" to vehicle.id,
+        "organizationId" to vehicle.organization.id,
+        "organizationName" to vehicle.organization.name,
+        "brand" to vehicle.brand,
+        "plate" to vehicle.plate,
+        "autoLogin" to vehicle.autoLogin,
+        "lastSeenAt" to vehicle.lastSeenAt?.toString(),
+        "obdAvailable" to vehicle.obdAvailable,
+        "latitude" to vehicle.lastLatitude,
+        "longitude" to vehicle.lastLongitude,
+        "metrics" to Metric.entries.map { metricDto(it) },
+    )
+
+    fun metricDto(metric: Metric) = mapOf(
+        "key" to metric.key,
+        "title" to metric.title,
+        "unit" to metric.unit,
+    )
+
+    private fun sampleDto(sample: TelemetrySample) = mapOf(
+        "recordedAt" to sample.recordedAt.toString(),
+        "speed" to sample.speed,
+        "rpm" to sample.rpm,
+        "coolantTemp" to sample.coolantTemp,
+        "intakeTemp" to sample.intakeTemp,
+        "throttle" to sample.throttle,
+        "fuelLevel" to sample.fuelLevel,
+        "engineLoad" to sample.engineLoad,
+        "voltage" to sample.voltage,
+        "latitude" to sample.latitude,
+        "longitude" to sample.longitude,
+        "obdAvailable" to sample.obdAvailable,
+    )
+
+    private fun ruleDto(rule: AlertRule) = mapOf(
+        "id" to rule.id,
+        "vehicleId" to rule.vehicle.id,
+        "metric" to rule.metric.key,
+        "title" to rule.metric.title,
+        "unit" to rule.metric.unit,
+        "threshold" to rule.threshold,
+        "enabled" to rule.enabled,
+    )
+
+    private fun alertDto(event: su.lpkm.signalbweb.domain.AlertEvent) = mapOf(
+        "id" to event.id,
+        "vehicleId" to event.vehicle.id,
+        "brand" to event.vehicle.brand,
+        "plate" to event.vehicle.plate,
+        "metric" to event.metric.key,
+        "title" to event.metric.title,
+        "unit" to event.metric.unit,
+        "value" to event.measuredValue,
+        "threshold" to event.threshold,
+        "happenedAt" to event.happenedAt.toString(),
+    )
+
+    private fun downsample(points: List<Map<String, Any?>>, limit: Int = 480): List<Map<String, Any?>> {
+        if (points.size <= limit) return points
+        val step = points.size.toDouble() / limit
+        return (0 until limit).map { index -> points[(index * step).toInt().coerceAtMost(points.lastIndex)] }
+    }
+
+    private fun required(value: String, label: String): String {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) throw ApiException(400, "Укажите $label")
+        return trimmed
+    }
+
+    private fun normalizePlate(raw: String): String {
+        val value = raw.trim().uppercase().replace(" ", "")
+        if (value.length < 4 || value.length > 16) throw ApiException(400, "Укажите госномер автомобиля")
+        return value
+    }
+
+    private fun normalizeAutoLogin(raw: String): String {
+        val value = raw.trim()
+        if (!value.matches(Regex("^[\\p{L}\\p{N}._-]{3,64}$"))) {
+            throw ApiException(400, "autoLogin: от 3 до 64 символов, буквы, цифры, точка, _ или -")
+        }
+        return value
+    }
+
+    companion object {
+        fun parseInstant(raw: String?): Instant? {
+            val value = raw?.trim().orEmpty()
+            if (value.isEmpty()) return null
+            return try {
+                Instant.parse(value)
+            } catch (_: DateTimeParseException) {
+                try {
+                    Instant.parse(value + "Z")
+                } catch (_: DateTimeParseException) {
+                    throw ApiException(400, "Дата должна быть в формате ISO-8601")
+                }
+            }
+        }
+    }
+}

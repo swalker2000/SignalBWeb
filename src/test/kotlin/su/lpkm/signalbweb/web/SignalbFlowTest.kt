@@ -1,0 +1,112 @@
+package su.lpkm.signalbweb.web
+
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+@SpringBootTest
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+class SignalbFlowTest {
+    @Autowired
+    lateinit var mvc: MockMvc
+
+    @Test
+    fun `landing describes telemetry and a vehicle can store a sample and raise an alert`() {
+        val index = mvc.perform(get("/index.html")).andExpect(status().isOk).andReturn().response.contentAsByteArray
+        val page = String(index, Charsets.UTF_8)
+        assertTrue(page.contains("Машина в рейсе"))
+        assertTrue(page.contains("Администратору"))
+        assertTrue(page.contains("Пикап") || page.contains("пикап") || page.contains("hero.svg"))
+
+        val login = mvc.perform(
+            post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"code":"test-code"}"""),
+        ).andExpect(status().isOk).andReturn()
+        val cookie = login.response.getCookie("signalb_session") ?: error("нет cookie сессии")
+
+        val organizationId = idOf(
+            mvc.perform(
+                post("/api/organizations").cookie(cookie).contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"name":"Автопарк"}"""),
+            ).andExpect(status().isOk).andReturn().response.contentAsString,
+        )
+        val vehicleId = idOf(
+            mvc.perform(
+                post("/api/vehicles").cookie(cookie).contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"organizationId":$organizationId,"brand":"УАЗ","plate":"A123BC77","autoLogin":"uaz-1"}"""),
+            ).andExpect(status().isOk).andExpect(jsonPath("$.id").isNumber).andReturn().response.contentAsString,
+        )
+        mvc.perform(
+            post("/api/vehicles/$vehicleId/rules").cookie(cookie).contentType(MediaType.APPLICATION_JSON)
+                .content("""{"metric":"speed","threshold":90,"enabled":true}"""),
+        ).andExpect(status().isOk)
+
+        val device = mvc.perform(
+            post("/api/device/auth")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"login":"local","password":"test-code"}"""),
+        ).andExpect(status().isOk).andReturn().response.contentAsString
+        val token = Regex(""""token"\s*:\s*"([^"]+)"""").find(device)?.groupValues?.get(1)
+            ?: error("нет токена устройства")
+
+        mvc.perform(
+            get("/api/device/vehicles/by-login/uaz-1").header("Authorization", "Bearer $token"),
+        ).andExpect(status().isOk).andExpect(jsonPath("$.id").value(vehicleId.toInt()))
+
+        mvc.perform(
+            post("/api/device/telemetry").header("Authorization", "Bearer $token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """{"vehicleId":$vehicleId,"obdAvailable":true,"latitude":55.75,"longitude":37.62,"samples":[{"speed":70,"rpm":1800,"coolantTemp":88,"latitude":55.75,"longitude":37.62},{"speed":110,"rpm":3200,"coolantTemp":91,"latitude":55.751,"longitude":37.621}]}""",
+                ),
+        ).andExpect(status().isOk).andExpect(jsonPath("$.stored").value(2))
+
+        mvc.perform(get("/api/vehicles/$vehicleId/series?metric=speed").cookie(cookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.points.length()").value(2))
+
+        mvc.perform(get("/api/vehicles/$vehicleId/track").cookie(cookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.points.length()").value(2))
+            .andExpect(jsonPath("$.points[0].latitude").value(55.75))
+            .andExpect(jsonPath("$.points[1].longitude").value(37.621))
+
+        mvc.perform(get("/api/alerts?organizationId=$organizationId").cookie(cookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.vehicles.length()").value(1))
+
+        mvc.perform(get("/api/vehicles?organizationId=$organizationId").cookie(cookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$[0].latitude").value(55.751))
+            .andExpect(jsonPath("$[0].longitude").value(37.621))
+    }
+
+    @Test
+    fun `superadmin issues a registration code`() {
+        mvc.perform(get("/api/super/codes")).andExpect(status().isUnauthorized)
+        val session = mvc.perform(
+            post("/api/super/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"login":"super","password":"super-pass"}"""),
+        ).andExpect(status().isOk).andReturn().response.getCookie("signalb_super")
+            ?: error("нет cookie суперадмина")
+        mvc.perform(post("/api/super/codes").cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.code").isString)
+    }
+
+    private fun idOf(json: String): Long =
+        Regex(""""id"\s*:\s*(\d+)""").find(json)?.groupValues?.get(1)?.toLong()
+            ?: error("нет id в $json")
+}

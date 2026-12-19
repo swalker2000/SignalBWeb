@@ -1,0 +1,99 @@
+package su.lpkm.signalbweb.repo
+
+import org.springframework.data.domain.Pageable
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import su.lpkm.signalbweb.domain.Administrator
+import su.lpkm.signalbweb.domain.AlertEvent
+import su.lpkm.signalbweb.domain.AlertRule
+import su.lpkm.signalbweb.domain.Metric
+import su.lpkm.signalbweb.domain.Organization
+import su.lpkm.signalbweb.domain.RecoveryCode
+import su.lpkm.signalbweb.domain.RegistrationCode
+import su.lpkm.signalbweb.domain.TelegramContact
+import su.lpkm.signalbweb.domain.TelemetrySample
+import su.lpkm.signalbweb.domain.Vehicle
+import java.time.Instant
+
+interface AdministratorRepository : JpaRepository<Administrator, Long> {
+    fun findByTelegramId(telegramId: Long): Administrator?
+    fun findByTelegramUsernameIgnoreCase(telegramUsername: String): Administrator?
+    fun findByLoginNameIgnoreCase(loginName: String): Administrator?
+}
+
+interface RegistrationCodeRepository : JpaRepository<RegistrationCode, Long> {
+    fun findByCode(code: String): RegistrationCode?
+    fun findAllByOrderByCreatedAtDesc(): List<RegistrationCode>
+    fun findFirstByTelegramIdAndUsedFalseOrderByCreatedAtDesc(telegramId: Long): RegistrationCode?
+}
+
+interface RecoveryCodeRepository : JpaRepository<RecoveryCode, Long> {
+    fun findByCode(code: String): RecoveryCode?
+}
+
+interface TelegramContactRepository : JpaRepository<TelegramContact, Long> {
+    fun findFirstByUsernameIgnoreCase(username: String): TelegramContact?
+}
+
+interface OrganizationRepository : JpaRepository<Organization, Long> {
+    fun findByAdminsId(adminId: Long): List<Organization>
+}
+
+interface VehicleRepository : JpaRepository<Vehicle, Long> {
+    fun findByOrganizationId(organizationId: Long): List<Vehicle>
+    fun findByAutoLoginIgnoreCase(autoLogin: String): Vehicle?
+    fun findByOrganizationIdAndPlateIgnoreCase(organizationId: Long, plate: String): Vehicle?
+}
+
+interface TelemetrySampleRepository : JpaRepository<TelemetrySample, Long> {
+    fun findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(
+        vehicleId: Long,
+        from: Instant,
+        to: Instant,
+    ): List<TelemetrySample>
+
+    fun findFirstByVehicleIdOrderByRecordedAtDesc(vehicleId: Long): TelemetrySample?
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from TelemetrySample s where s.vehicle.id = :vehicleId")
+    fun deleteByVehicleId(@Param("vehicleId") vehicleId: Long)
+}
+
+interface AlertRuleRepository : JpaRepository<AlertRule, Long> {
+    fun findByVehicleId(vehicleId: Long): List<AlertRule>
+    fun findByVehicleIdAndEnabledTrue(vehicleId: Long): List<AlertRule>
+    fun findByVehicleIdAndMetric(vehicleId: Long, metric: Metric): AlertRule?
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from AlertRule r where r.vehicle.id = :vehicleId")
+    fun deleteByVehicleId(@Param("vehicleId") vehicleId: Long)
+}
+
+interface AlertEventRepository : JpaRepository<AlertEvent, Long> {
+    fun findByVehicleOrganizationIdAndHappenedAtBetweenOrderByHappenedAtDesc(
+        organizationId: Long,
+        from: Instant,
+        to: Instant,
+    ): List<AlertEvent>
+
+    fun findByVehicleIdAndHappenedAtBetweenOrderByHappenedAtDesc(
+        vehicleId: Long,
+        from: Instant,
+        to: Instant,
+        pageable: Pageable,
+    ): List<AlertEvent>
+
+    fun findFirstByRuleIdOrderByHappenedAtDesc(ruleId: Long): AlertEvent?
+
+    fun findTop100ByOrderByHappenedAtDesc(): List<AlertEvent>
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from AlertEvent e where e.vehicle.id = :vehicleId")
+    fun deleteByVehicleId(@Param("vehicleId") vehicleId: Long)
+
+    @Modifying(flushAutomatically = true)
+    @Query("update AlertEvent e set e.rule = null where e.rule.id = :ruleId")
+    fun detachRule(@Param("ruleId") ruleId: Long)
+}

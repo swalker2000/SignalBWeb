@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SignalB — телеметрия автопарка</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#080a0c">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="/">
+        <img src="/logo.svg" alt="">
+        <span>SIGNALB</span>
+      </a>
+      <nav class="nav">
+        <a href="/super.html">Коды</a>
+        <a href="/register.html">Регистрация</a>
+        <a href="/login.html">Войти</a>
+      </nav>
+    </header>
+    <section class="hero">
+      <div>
+        <p class="kicker">Телеметрия CAN и OBD</p>
+        <h1>Машина в рейсе. Показания уже в кабинете.</h1>
+        <p class="lede">
+          Телефон водителя читает сканер OBD по Bluetooth, берёт GPS и передаёт скорость, обороты, температуру и координаты на сервер.
+          Кабинет хранит автомобили организаций, графики, карту и алерты.
+        </p>
+        <ul class="points">
+          <li>Автомобиль принадлежит одной организации</li>
+          <li>График любого показания за период</li>
+          <li>Карта автомобилей и маршрут за период</li>
+          <li>Алерт при превышении порога</li>
+        </ul>
+        <div class="actions">
+          <a href="/login.html">Открыть кабинет</a>
+          <a class="ghost" href="/register.html">Регистрация</a>
+        </div>
+      </div>
+      <div class="hero-art">
+        <img src="/hero.svg" alt="Пикап на дороге">
+      </div>
+    </section>
+
+    <section class="features">
+      <article>
+        <img src="/icon-obd.svg" alt="">
+        <h3>Сканер в кабине</h3>
+        <p>Android собирает данные даже при выключенном экране, сообщает о потере OBD и копит точки без связи.</p>
+      </article>
+      <article>
+        <img src="/icon-chart.svg" alt="">
+        <h3>Графики показаний</h3>
+        <p>Скорость, обороты, температура и остальные величины за выбранный период.</p>
+      </article>
+      <article>
+        <img src="/icon-alert.svg" alt="">
+        <h3>Пороги и алерты</h3>
+        <p>Для каждой машины задаётся порог. Отдельная страница собирает сработавшие автомобили.</p>
+      </article>
+    </section>
+
+    <div class="switch" role="tablist">
+      <button type="button" role="tab" id="tab-admin" data-audience="admin" aria-selected="true" aria-controls="for-admin">Администратору</button>
+      <button type="button" role="tab" id="tab-driver" data-audience="driver" aria-selected="false" aria-controls="for-driver">Водителю</button>
+    </div>
+
+    <section id="for-admin" role="tabpanel" aria-labelledby="tab-admin">
+      <h2>Как вести автопарк</h2>
+      <div class="steps">
+        <div class="step"><div class="num">1</div><div><strong>Зарегистрироваться или войти.</strong><div class="muted">Код регистрации приходит в Telegram командой <span class="mono">/start</span> или выдаёт суперадмин. На странице регистрации задаются уникальный логин и пароль. Повторный <span class="mono">/start</span> присылает код восстановления пароля.</div></div></div>
+        <div class="step"><div class="num">2</div><div><strong>Создать организацию и автомобили.</strong><div class="muted">У машины указываются марка, госномер и autoLogin. В таблице виден числовой id — его вводят в Android. Один автомобиль принадлежит только одной организации.</div></div></div>
+        <div class="step"><div class="num">3</div><div><strong>Смотреть график, карту и задать порог.</strong><div class="muted">В карточке автомобиля выбирается показание и период. На карте видны все машины организации, а маршрут выбранной машины можно открыть за нужный период. Алерт срабатывает, когда величина превышает порог.</div></div></div>
+        <div class="step"><div class="num">4</div><div><strong>Открыть страницу алертов.</strong><div class="muted">За выбранный период там собраны все автомобили, по которым порог был превышен.</div></div></div>
+      </div>
+      <p class="note">Владелец организации один. Он добавляет администраторов по логину и может передать владение. Администратор правит автомобили своих организаций.</p>
+    </section>
+
+    <section id="for-driver" role="tabpanel" aria-labelledby="tab-driver" hidden>
+      <h2>Как поставить телефон в машину</h2>
+      <div class="steps">
+        <div class="step"><div class="num">1</div><div><strong>Администратор входит в приложение.</strong><div class="muted">На главном экране вводятся логин и пароль кабинета. Пароль после сохранения не подставляется.</div></div></div>
+        <div class="step"><div class="num">2</div><div><strong>Указать сервер и автомобиль.</strong><div class="muted">Можно ввести id машины или autoLogin — id подтянется с сервера. Марка и госномер приходят с сервера.</div></div></div>
+        <div class="step"><div class="num">3</div><div><strong>Найти сканер OBD.</strong><div class="muted">В настройках есть поиск Bluetooth-устройств и соединение с адаптером. Приложение передаёт, доступен ли сканер, и координаты GPS. Если связь с адаптером пропадёт, на экране входа всплывёт сообщение.</div></div></div>
+        <div class="step"><div class="num">4</div><div><strong>Сохранить настройки.</strong><div class="muted">После сохранения снова открывается только форма входа. Телеметрия и геопозиция продолжают собираться в фоне и уходят на сервер, когда появляется связь.</div></div></div>
+      </div>
+    </section>
+
+    <section class="grid two">
+      <a class="panel card" href="/login.html"><h2>Кабинет</h2><p class="muted">Организации, автомобили, карта, графики и алерты.</p></a>
+      <a class="panel card" href="/register.html"><h2>Регистрация</h2><p class="muted">Код из Telegram или от суперадмина, затем логин и пароль.</p></a>
+    </section>
+  </div>
+  <script>
+    const tabs = document.querySelectorAll("[data-audience]");
+    const panels = document.querySelectorAll("[role=tabpanel]");
+    tabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        const name = tab.dataset.audience;
+        tabs.forEach(item => item.setAttribute("aria-selected", item === tab ? "true" : "false"));
+        panels.forEach(panel => { panel.hidden = panel.id !== "for-" + name; });
+      });
+    });
+  </script>
+</body>
+</html>
