@@ -354,6 +354,10 @@ th {
 tbody tr:hover td { background: var(--bp-surface-hover); }
 .form { display: grid; gap: 0.7rem; margin: 0.8rem 0 1rem; }
 .form.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.param-box { grid-column: 1 / -1; display: grid; gap: 0.7rem; }
+.param-group { border: 1px solid var(--bp-border-dim); padding: 0.6rem 0.7rem; }
+.param-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.8rem; }
+.param-grid .check { margin: 0; }
 tr.settings td { background: rgba(148, 206, 255, 0.04); }
 .device-settings { margin: 0.2rem 0 0.4rem; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: end; }
@@ -370,7 +374,7 @@ tr.settings td { background: rgba(148, 206, 255, 0.04); }
   background: rgba(8, 32, 58, 0.72);
 }
 .dialog[hidden] { display: none; }
-.dialog-card { width: min(560px, 100%); max-height: calc(100vh - 2rem); overflow: auto; background: var(--bp-surface-elevated); }
+.dialog-card { width: min(760px, 100%); max-height: calc(100vh - 2rem); overflow: auto; background: var(--bp-surface-elevated); }
 .dialog-card h2 { margin-top: 0; }
 .badge {
   display: inline-block;
@@ -484,7 +488,7 @@ code, .mono, .plate {
 .stamp div:last-child { border-right: 0; }
 .stamp strong { display: block; color: var(--bp-ink-secondary); font-weight: 600; }
 @media (max-width: 860px) {
-  .hero, .grid, .grid.two, .features, .shell, .form.cols, .stamp { grid-template-columns: 1fr; }
+  .hero, .grid, .grid.two, .features, .shell, .form.cols, .stamp, .param-grid { grid-template-columns: 1fr; }
   .shell { display: block; }
   .top { flex-wrap: wrap; }
   .hero-art img { margin: 0 auto; }

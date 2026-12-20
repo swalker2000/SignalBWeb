@@ -29,25 +29,71 @@ enum class Metric(
     }
 }
 
-fun TelemetrySample.hasObdReading(): Boolean = Metric.entries.any { valueOf(it) != null }
+fun TelemetrySample.hasObdReading(): Boolean =
+    Metric.entries.any { valueOf(it) != null } || extraMap().isNotEmpty()
 
-fun TelemetrySample.valueOf(metric: Metric): Double? = when (metric) {
-    Metric.SPEED -> speed
-    Metric.RPM -> rpm
-    Metric.COOLANT_TEMP -> coolantTemp
-    Metric.INTAKE_TEMP -> intakeTemp
-    Metric.AMBIENT_TEMP -> ambientTemp
-    Metric.OIL_TEMP -> oilTemp
-    Metric.THROTTLE -> throttle
-    Metric.PEDAL -> pedal
-    Metric.FUEL_LEVEL -> fuelLevel
-    Metric.ENGINE_LOAD -> engineLoad
-    Metric.ABS_LOAD -> absLoad
-    Metric.MAP -> map
-    Metric.BAROMETRIC -> barometric
-    Metric.MAF -> maf
-    Metric.FUEL_RATE -> fuelRate
-    Metric.TIMING -> timingAdvance
-    Metric.RUNTIME -> runtime
-    Metric.VOLTAGE -> voltage
+fun TelemetrySample.valueOf(metric: Metric): Double? = valueOf(metric.key)
+
+fun TelemetrySample.valueOf(key: String): Double? {
+    val column = when (Metric.byKey(key)) {
+        Metric.SPEED -> speed
+        Metric.RPM -> rpm
+        Metric.COOLANT_TEMP -> coolantTemp
+        Metric.INTAKE_TEMP -> intakeTemp
+        Metric.AMBIENT_TEMP -> ambientTemp
+        Metric.OIL_TEMP -> oilTemp
+        Metric.THROTTLE -> throttle
+        Metric.PEDAL -> pedal
+        Metric.FUEL_LEVEL -> fuelLevel
+        Metric.ENGINE_LOAD -> engineLoad
+        Metric.ABS_LOAD -> absLoad
+        Metric.MAP -> map
+        Metric.BAROMETRIC -> barometric
+        Metric.MAF -> maf
+        Metric.FUEL_RATE -> fuelRate
+        Metric.TIMING -> timingAdvance
+        Metric.RUNTIME -> runtime
+        Metric.VOLTAGE -> voltage
+        null -> null
+    }
+    return column ?: extraMap()[key]
+}
+
+fun TelemetrySample.extraMap(): Map<String, Double> = parseExtra(extraJson)
+
+fun parseExtra(raw: String?): Map<String, Double> {
+    val text = raw?.trim().orEmpty()
+    if (text.isEmpty() || text == "{}") return emptyMap()
+    val body = text.removePrefix("{").removeSuffix("}")
+    if (body.isBlank()) return emptyMap()
+    val result = linkedMapOf<String, Double>()
+    for (part in body.split(',')) {
+        val idx = part.indexOf(':')
+        if (idx <= 0) continue
+        val key = part.substring(0, idx).trim().trim('"')
+        val value = part.substring(idx + 1).trim().toDoubleOrNull() ?: continue
+        if (key.isNotEmpty()) result[key] = value
+    }
+    return result
+}
+
+fun writeExtra(values: Map<String, Double>): String? {
+    if (values.isEmpty()) return null
+    return values.entries.joinToString(prefix = "{", postfix = "}") { (key, value) ->
+        "\"$key\":$value"
+    }
+}
+
+fun metricTitle(key: String): String =
+    VehicleCatalog.byKey(key)?.title ?: Metric.byKey(key)?.title ?: key
+
+fun metricUnit(key: String): String =
+    VehicleCatalog.byKey(key)?.unit ?: Metric.byKey(key)?.unit ?: ""
+
+fun metricKey(raw: String): String? {
+    val value = raw.trim()
+    if (value.isEmpty()) return null
+    VehicleCatalog.byKey(value)?.let { return it.key }
+    Metric.byKey(value)?.let { return it.key }
+    return VehicleCatalog.standard.firstOrNull { it.key.equals(value, true) }?.key
 }

@@ -4,9 +4,12 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import su.lpkm.signalbweb.domain.Administrator
 import su.lpkm.signalbweb.domain.AlertEvent
+import su.lpkm.signalbweb.domain.Metric
 import su.lpkm.signalbweb.domain.TelemetrySample
 import su.lpkm.signalbweb.domain.Vehicle
+import su.lpkm.signalbweb.domain.VehicleCatalog
 import su.lpkm.signalbweb.domain.valueOf
+import su.lpkm.signalbweb.domain.writeExtra
 import su.lpkm.signalbweb.repo.AlertEventRepository
 import su.lpkm.signalbweb.repo.AlertRuleRepository
 import su.lpkm.signalbweb.repo.TelemetrySampleRepository
@@ -37,6 +40,13 @@ class TelemetryService(
             val previous = samples.findFirstByVehicleIdOrderByRecordedAtDesc(vehicle.id)
             val latitude = doubleValue(row["latitude"])
             val longitude = doubleValue(row["longitude"])
+            val extras = linkedMapOf<String, Double>()
+            for ((rawKey, rawValue) in row) {
+                val key = rawKey?.toString() ?: continue
+                if (key in SAMPLE_META || Metric.byKey(key) != null) continue
+                if (VehicleCatalog.byKey(key) == null) continue
+                doubleValue(rawValue)?.let { extras[key] = it }
+            }
             val sample = TelemetrySample(
                 vehicle = vehicle,
                 recordedAt = instantValue(row["recordedAt"]) ?: Instant.now(),
@@ -58,6 +68,7 @@ class TelemetryService(
                 timingAdvance = doubleValue(row["timingAdvance"]),
                 runtime = doubleValue(row["runtime"]),
                 voltage = doubleValue(row["voltage"]),
+                extraJson = writeExtra(extras),
                 latitude = latitude,
                 longitude = longitude,
                 obdAvailable = boolValue(row["obdAvailable"]) ?: obdAvailable,
@@ -119,6 +130,12 @@ class TelemetryService(
 
     private fun evaluateStatus(vehicle: Vehicle, obdAvailable: Boolean) {
         vehicle.obdAvailable = obdAvailable
+    }
+
+    companion object {
+        private val SAMPLE_META = setOf(
+            "recordedAt", "latitude", "longitude", "obdAvailable",
+        )
     }
 
     private fun longValue(value: Any?): Long? = when (value) {

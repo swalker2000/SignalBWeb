@@ -110,7 +110,7 @@ class SuperAdminService(
                     "happenedAt" to event.happenedAt.toString(),
                     "organization" to event.vehicle.organization.name,
                     "plate" to event.vehicle.plate,
-                    "metric" to event.metric.title,
+                    "metric" to su.lpkm.signalbweb.domain.metricTitle(event.metric),
                     "value" to event.measuredValue,
                     "threshold" to event.threshold,
                 )
@@ -180,9 +180,9 @@ class SuperAdminService(
     }
 
     @Transactional
-    fun updateVehicle(id: Long, brand: String, plate: String, autoLogin: String): Map<String, Any?> {
+    fun updateVehicle(id: Long, brand: String, model: String, plate: String, autoLogin: String): Map<String, Any?> {
         val vehicle = vehicles.findById(id).orElseThrow { ApiException(404, "Автомобиль не найден") }
-        fleet.applyVehicleFields(vehicle, brand, plate, autoLogin)
+        fleet.applyVehicleFields(vehicle, brand, model, plate, autoLogin, null)
         return vehicleDto(vehicle)
     }
 
@@ -214,6 +214,7 @@ class SuperAdminService(
         "id" to vehicle.id,
         "organization" to vehicle.organization.name,
         "brand" to vehicle.brand,
+        "model" to vehicle.model.orEmpty(),
         "plate" to vehicle.plate,
         "autoLogin" to vehicle.autoLogin,
         "obdAvailable" to vehicle.obdAvailable,

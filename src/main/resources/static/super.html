@@ -225,13 +225,15 @@
           ])
         ),
         vehicles: table(
-          ["id", "Организация", "Марка", "Госномер", "autoLogin", "OBD", ""],
+          ["id", "Организация", "Марка", "Модель", "Госномер", "autoLogin", "OBD", ""],
           (data.vehicles || []).map((item) => [
-            item.id, item.organization, item.brand, item.plate, item.autoLogin, item.obdAvailable ? "да" : "нет",
+            item.id, item.organization, item.brand, item.model, item.plate, item.autoLogin, item.obdAvailable ? "да" : "нет",
             actions(
               async () => {
                 const brand = prompt("Марка", item.brand || "");
                 if (brand == null) return;
+                const model = prompt("Модель", item.model || "");
+                if (model == null) return;
                 const plate = prompt("Госномер", item.plate || "");
                 if (plate == null) return;
                 const autoLogin = prompt("autoLogin", item.autoLogin || "");
@@ -240,7 +242,7 @@
                   await send("/api/super/vehicles/" + item.id, {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ brand, plate, autoLogin })
+                    body: JSON.stringify({ brand, model, plate, autoLogin })
                   });
                   await loadOverview();
                 } catch (error) { showError(error.message); }

@@ -32,6 +32,7 @@ class PublicController(
         "devLogin" to properties.devLogin,
         "telegramBot" to telegram.botUsername,
         "metrics" to Metric.entries.map { mapOf("key" to it.key, "title" to it.title, "unit" to it.unit) },
+        "catalog" to su.lpkm.signalbweb.domain.VehicleCatalog.makesDto(),
     )
 }
 
@@ -145,8 +146,14 @@ class SuperController(
     }
 
     @PutMapping("/api/super/vehicles/{id}")
-    fun updateVehicle(@PathVariable id: Long, @RequestBody body: Map<String, String?>) =
-        superAdmin.updateVehicle(id, body["brand"].orEmpty(), body["plate"].orEmpty(), body["autoLogin"].orEmpty())
+    fun updateVehicle(@PathVariable id: Long, @RequestBody body: Map<String, Any?>) =
+        superAdmin.updateVehicle(
+            id,
+            body["brand"]?.toString().orEmpty(),
+            body["model"]?.toString().orEmpty(),
+            body["plate"]?.toString().orEmpty(),
+            body["autoLogin"]?.toString().orEmpty(),
+        )
 
     @DeleteMapping("/api/super/vehicles/{id}")
     fun deleteVehicle(@PathVariable id: Long): Map<String, Boolean> {
@@ -160,6 +167,22 @@ class CatalogController(
     private val directory: DirectoryService,
     private val fleet: FleetService,
 ) {
+    @GetMapping("/api/catalog/vehicles")
+    fun catalogVehicles(request: HttpServletRequest): List<Map<String, Any?>> {
+        admin(request)
+        return su.lpkm.signalbweb.domain.VehicleCatalog.makesDto()
+    }
+
+    @GetMapping("/api/catalog/parameters")
+    fun catalogParameters(
+        request: HttpServletRequest,
+        @RequestParam brand: String,
+        @RequestParam model: String,
+    ): List<Map<String, Any?>> {
+        admin(request)
+        return su.lpkm.signalbweb.domain.VehicleCatalog.paramsDto(brand, model)
+    }
+
     @GetMapping("/api/organizations")
     fun organizations(request: HttpServletRequest) = directory.organizationsOf(admin(request))
 
@@ -208,13 +231,23 @@ class CatalogController(
             admin(request),
             body.long("organizationId"),
             body.str("brand"),
+            body.str("model"),
             body.str("plate"),
             body.str("autoLogin"),
+            body.stringList("params"),
         )
 
     @PutMapping("/api/vehicles/{id}")
     fun updateVehicle(request: HttpServletRequest, @PathVariable id: Long, @RequestBody body: Map<String, Any?>) =
-        fleet.updateVehicle(admin(request), id, body.str("brand"), body.str("plate"), body.str("autoLogin"))
+        fleet.updateVehicle(
+            admin(request),
+            id,
+            body.str("brand"),
+            body.str("model"),
+            body.str("plate"),
+            body.str("autoLogin"),
+            body.stringList("params"),
+        )
 
     @DeleteMapping("/api/vehicles/{id}")
     fun deleteVehicle(request: HttpServletRequest, @PathVariable id: Long): Map<String, Boolean> {
@@ -318,6 +351,15 @@ private fun admin(request: HttpServletRequest): Administrator =
 private fun deviceAdmin(request: HttpServletRequest): Administrator = admin(request)
 
 private fun Map<String, Any?>.str(key: String): String = this[key]?.toString()?.trim().orEmpty()
+
+private fun Map<String, Any?>.stringList(key: String): List<String>? {
+    val value = this[key] ?: return null
+    return when (value) {
+        is List<*> -> value.mapNotNull { it?.toString()?.trim() }.filter { it.isNotEmpty() }
+        is String -> value.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        else -> null
+    }
+}
 
 private fun Map<String, Any?>.long(key: String): Long =
     longOrNull(key) ?: throw ApiException(400, "Укажите $key")

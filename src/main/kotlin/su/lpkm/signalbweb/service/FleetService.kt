@@ -5,10 +5,14 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import su.lpkm.signalbweb.domain.Administrator
 import su.lpkm.signalbweb.domain.AlertRule
-import su.lpkm.signalbweb.domain.Metric
 import su.lpkm.signalbweb.domain.TelemetrySample
 import su.lpkm.signalbweb.domain.Vehicle
+import su.lpkm.signalbweb.domain.VehicleCatalog
+import su.lpkm.signalbweb.domain.extraMap
 import su.lpkm.signalbweb.domain.hasObdReading
+import su.lpkm.signalbweb.domain.metricKey
+import su.lpkm.signalbweb.domain.metricTitle
+import su.lpkm.signalbweb.domain.metricUnit
 import su.lpkm.signalbweb.domain.valueOf
 import su.lpkm.signalbweb.repo.AlertEventRepository
 import su.lpkm.signalbweb.repo.AlertRuleRepository
@@ -38,19 +42,29 @@ class FleetService(
         admin: Administrator,
         organizationId: Long,
         brand: String,
+        model: String,
         plate: String,
         autoLogin: String,
+        params: List<String>?,
     ): Map<String, Any?> {
         val organization = directory.requireOrganization(admin, organizationId)
         val vehicle = Vehicle(organization = organization)
-        applyVehicleFields(vehicle, brand, plate, autoLogin)
+        applyVehicleFields(vehicle, brand, model, plate, autoLogin, params)
         return vehicleDto(vehicles.save(vehicle))
     }
 
     @Transactional
-    fun updateVehicle(admin: Administrator, vehicleId: Long, brand: String, plate: String, autoLogin: String): Map<String, Any?> {
+    fun updateVehicle(
+        admin: Administrator,
+        vehicleId: Long,
+        brand: String,
+        model: String,
+        plate: String,
+        autoLogin: String,
+        params: List<String>?,
+    ): Map<String, Any?> {
         val vehicle = requireVehicle(admin, vehicleId)
-        applyVehicleFields(vehicle, brand, plate, autoLogin)
+        applyVehicleFields(vehicle, brand, model, plate, autoLogin, params)
         return vehicleDto(vehicle)
     }
 
@@ -67,8 +81,19 @@ class FleetService(
         vehicles.delete(vehicle)
     }
 
-    fun applyVehicleFields(vehicle: Vehicle, brand: String, plate: String, autoLogin: String) {
+    fun applyVehicleFields(
+        vehicle: Vehicle,
+        brand: String,
+        model: String,
+        plate: String,
+        autoLogin: String,
+        params: List<String>? = null,
+    ) {
         val nextBrand = required(brand, "марку автомобиля")
+        val nextModel = required(model.ifBlank { vehicle.model.orEmpty() }, "модель автомобиля")
+        VehicleCatalog.findMake(nextBrand) ?: throw ApiException(400, "Выберите марку из списка")
+        VehicleCatalog.findModel(nextBrand, nextModel)
+            ?: throw ApiException(400, "Выберите модель из списка для этой марки")
         val nextPlate = normalizePlate(plate)
         val nextLogin = normalizeAutoLogin(autoLogin)
         val samePlate = vehicles.findByOrganizationIdAndPlateIgnoreCase(vehicle.organization.id, nextPlate)
@@ -79,9 +104,17 @@ class FleetService(
         if (sameLogin != null && sameLogin.id != vehicle.id) {
             throw ApiException(409, "Такой autoLogin уже занят")
         }
+        val modelChanged = vehicle.brand != nextBrand || vehicle.model.orEmpty() != nextModel
         vehicle.brand = nextBrand
+        vehicle.model = nextModel
         vehicle.plate = nextPlate
         vehicle.autoLogin = nextLogin
+        val requested = when {
+            params != null -> params
+            modelChanged || vehicle.selectedParams.isNullOrBlank() -> null
+            else -> VehicleCatalog.parseKeys(vehicle.selectedParams)
+        }
+        vehicle.selectedParams = VehicleCatalog.joinKeys(VehicleCatalog.resolveKeys(nextBrand, nextModel, requested))
     }
 
     @Transactional(readOnly = true)
@@ -98,12 +131,12 @@ class FleetService(
     fun series(
         admin: Administrator,
         vehicleId: Long,
-        metricKey: String,
+        metricRaw: String,
         fromRaw: String?,
         toRaw: String?,
     ): Map<String, Any?> {
         val vehicle = requireVehicle(admin, vehicleId)
-        val metric = Metric.byKey(metricKey) ?: throw ApiException(400, "Неизвестное показание")
+        val metric = metricKey(metricRaw) ?: throw ApiException(400, "Неизвестное показание")
         val to = parseInstant(toRaw) ?: Instant.now()
         val from = parseInstant(fromRaw) ?: to.minusSeconds(6 * 3600)
         if (!from.isBefore(to)) throw ApiException(400, "Начало периода должно быть раньше конца")
@@ -170,14 +203,17 @@ class FleetService(
     @Transactional(readOnly = true)
     fun rulesOf(admin: Administrator, vehicleId: Long): List<Map<String, Any?>> {
         requireVehicle(admin, vehicleId)
-        return rules.findByVehicleId(vehicleId).sortedBy { it.metric.ordinal }.map { ruleDto(it) }
+        return rules.findByVehicleId(vehicleId).sortedBy { it.metric }.map { ruleDto(it) }
     }
 
     @Transactional
-    fun saveRule(admin: Administrator, vehicleId: Long, metricKey: String, threshold: Double, enabled: Boolean): Map<String, Any?> {
+    fun saveRule(admin: Administrator, vehicleId: Long, metricRaw: String, threshold: Double, enabled: Boolean): Map<String, Any?> {
         val vehicle = requireVehicle(admin, vehicleId)
-        val metric = Metric.byKey(metricKey) ?: throw ApiException(400, "Неизвестное показание")
-        val rule = rules.findByVehicleIdAndMetric(vehicle.id, metric) ?: AlertRule(vehicle = vehicle, metric = metric)
+        val metric = metricKey(metricRaw) ?: throw ApiException(400, "Неизвестное показание")
+        val rule = rules.findByVehicleIdAndMetric(vehicle.id, metric)
+            ?: rules.findByVehicleId(vehicle.id).firstOrNull { metricKey(it.metric) == metric }
+            ?: AlertRule(vehicle = vehicle, metric = metric)
+        rule.metric = metric
         rule.threshold = threshold
         rule.enabled = enabled
         return ruleDto(rules.save(rule))
@@ -214,7 +250,7 @@ class FleetService(
             }
             bucket["count"] = (bucket["count"] as Int) + 1
             @Suppress("UNCHECKED_CAST")
-            (bucket["metrics"] as MutableSet<String>).add(event.metric.title)
+            (bucket["metrics"] as MutableSet<String>).add(metricTitle(event.metric))
         }
         return mapOf(
             "from" to from.toString(),
@@ -274,52 +310,71 @@ class FleetService(
         "organizationId" to vehicle.organization.id,
         "organizationName" to vehicle.organization.name,
         "brand" to vehicle.brand,
+        "model" to vehicle.model.orEmpty(),
         "plate" to vehicle.plate,
         "autoLogin" to vehicle.autoLogin,
         "lastSeenAt" to vehicle.lastSeenAt?.toString(),
         "obdAvailable" to vehicle.obdAvailable,
         "latitude" to vehicle.lastLatitude,
         "longitude" to vehicle.lastLongitude,
-        "metrics" to Metric.entries.map { metricDto(it) },
+        "params" to selectedKeys(vehicle),
+        "metrics" to selectedKeys(vehicle).map { metricDto(it) },
+        "parameters" to pollParameters(vehicle),
     )
 
-    fun metricDto(metric: Metric) = mapOf(
-        "key" to metric.key,
-        "title" to metric.title,
-        "unit" to metric.unit,
+    fun metricDto(metric: String) = mapOf(
+        "key" to metric,
+        "title" to metricTitle(metric),
+        "unit" to metricUnit(metric),
     )
 
-    private fun sampleDto(sample: TelemetrySample) = mapOf(
-        "recordedAt" to sample.recordedAt.toString(),
-        "speed" to sample.speed,
-        "rpm" to sample.rpm,
-        "coolantTemp" to sample.coolantTemp,
-        "intakeTemp" to sample.intakeTemp,
-        "ambientTemp" to sample.ambientTemp,
-        "oilTemp" to sample.oilTemp,
-        "throttle" to sample.throttle,
-        "pedal" to sample.pedal,
-        "fuelLevel" to sample.fuelLevel,
-        "engineLoad" to sample.engineLoad,
-        "absLoad" to sample.absLoad,
-        "map" to sample.map,
-        "barometric" to sample.barometric,
-        "maf" to sample.maf,
-        "fuelRate" to sample.fuelRate,
-        "timingAdvance" to sample.timingAdvance,
-        "runtime" to sample.runtime,
-        "voltage" to sample.voltage,
-        "latitude" to sample.latitude,
-        "longitude" to sample.longitude,
-        "obdAvailable" to sample.obdAvailable,
-    )
+    fun selectedKeys(vehicle: Vehicle): List<String> {
+        val stored = VehicleCatalog.parseKeys(vehicle.selectedParams)
+        return stored.ifEmpty { VehicleCatalog.defaultKeys(vehicle.brand, vehicle.model) }
+    }
+
+    fun pollParameters(vehicle: Vehicle): List<Map<String, Any?>> {
+        val selected = selectedKeys(vehicle).toSet()
+        return VehicleCatalog.paramsFor(vehicle.brand, vehicle.model)
+            .filter { it.key in selected && it.command.isNotBlank() }
+            .map { VehicleCatalog.paramDto(it) }
+    }
+
+    private fun sampleDto(sample: TelemetrySample): Map<String, Any?> {
+        val values = linkedMapOf<String, Any?>(
+            "recordedAt" to sample.recordedAt.toString(),
+            "speed" to sample.speed,
+            "rpm" to sample.rpm,
+            "coolantTemp" to sample.coolantTemp,
+            "intakeTemp" to sample.intakeTemp,
+            "ambientTemp" to sample.ambientTemp,
+            "oilTemp" to sample.oilTemp,
+            "throttle" to sample.throttle,
+            "pedal" to sample.pedal,
+            "fuelLevel" to sample.fuelLevel,
+            "engineLoad" to sample.engineLoad,
+            "absLoad" to sample.absLoad,
+            "map" to sample.map,
+            "barometric" to sample.barometric,
+            "maf" to sample.maf,
+            "fuelRate" to sample.fuelRate,
+            "timingAdvance" to sample.timingAdvance,
+            "runtime" to sample.runtime,
+            "voltage" to sample.voltage,
+            "latitude" to sample.latitude,
+            "longitude" to sample.longitude,
+            "obdAvailable" to sample.obdAvailable,
+        )
+        sample.extraMap().forEach { (key, value) -> values.putIfAbsent(key, value) }
+        return values
+    }
 
     private fun ruleDto(rule: AlertRule) = mapOf(
         "id" to rule.id,
         "vehicleId" to rule.vehicle.id,
-        "metric" to rule.metric.key,
-        "title" to rule.metric.title,
-        "unit" to rule.metric.unit,
+        "metric" to (metricKey(rule.metric) ?: rule.metric),
+        "title" to metricTitle(rule.metric),
+        "unit" to metricUnit(rule.metric),
         "threshold" to rule.threshold,
         "enabled" to rule.enabled,
     )
@@ -329,9 +384,9 @@ class FleetService(
         "vehicleId" to event.vehicle.id,
         "brand" to event.vehicle.brand,
         "plate" to event.vehicle.plate,
-        "metric" to event.metric.key,
-        "title" to event.metric.title,
-        "unit" to event.metric.unit,
+        "metric" to (metricKey(event.metric) ?: event.metric),
+        "title" to metricTitle(event.metric),
+        "unit" to metricUnit(event.metric),
         "value" to event.measuredValue,
         "threshold" to event.threshold,
         "happenedAt" to event.happenedAt.toString(),

@@ -1,4 +1,4 @@
-const state = { panel: "orgs", orgId: null, me: null, orgs: [], lists: {}, metrics: [] };
+const state = { panel: "orgs", orgId: null, me: null, orgs: [], lists: {}, metrics: [], catalog: [] };
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -83,9 +83,83 @@ function rowActions(kind, id, extra = "") {
   </td>`;
 }
 
-function metricOptions(selected) {
-  return state.metrics.map((item) =>
-    `<option value="${item.key}"${item.key === selected ? " selected" : ""}>${esc(item.title)}, ${esc(item.unit)}</option>`).join("");
+function metricOptions(selected, metrics = state.metrics) {
+  return metrics.map((item) =>
+    `<option value="${item.key}"${item.key === selected ? " selected" : ""}>${esc(item.title)}${item.unit ? ", " + esc(item.unit) : ""}</option>`).join("");
+}
+
+function vehicleTitle(vehicle) {
+  return [vehicle.brand, vehicle.model].filter(Boolean).join(" ");
+}
+
+function makeOptions(selected) {
+  return `<option value="">Выберите марку</option>` + state.catalog.map((item) =>
+    `<option value="${esc(item.name)}"${item.name === selected ? " selected" : ""}>${esc(item.name)}</option>`).join("");
+}
+
+function modelOptions(brand, selected) {
+  const make = state.catalog.find((item) => item.name === brand);
+  const models = make?.models || [];
+  return `<option value="">Выберите модель</option>` + models.map((item) =>
+    `<option value="${esc(item.name)}"${item.name === selected ? " selected" : ""}>${esc(item.name)}</option>`).join("");
+}
+
+function paramChecks(parameters, selected) {
+  const chosen = new Set(selected || parameters.filter((item) => item.defaultEnabled).map((item) => item.key));
+  const groups = [];
+  for (const item of parameters) {
+    let group = groups.find((entry) => entry.title === item.groupTitle);
+    if (!group) {
+      group = { title: item.groupTitle, items: [] };
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups.map((group) => `<div class="param-group">
+    <p class="muted">${esc(group.title)}</p>
+    <div class="param-grid">${group.items.map((item) => `
+      <label class="check"><input type="checkbox" name="params" value="${esc(item.key)}"${chosen.has(item.key) ? " checked" : ""}> ${esc(item.title)}${item.unit ? ", " + esc(item.unit) : ""}</label>
+    `).join("")}</div>
+  </div>`).join("") || `<p class="muted">Сначала выберите марку и модель</p>`;
+}
+
+function selectedParams(form) {
+  return [...form.querySelectorAll('input[name="params"]:checked')].map((item) => item.value);
+}
+
+async function fillVehicleParams(root, brand, model, selected) {
+  const box = root.querySelector("[data-params]");
+  if (!box) return;
+  if (!brand || !model) {
+    box.innerHTML = `<p class="muted">Сначала выберите марку и модель</p>`;
+    return;
+  }
+  const parameters = await api(`/api/catalog/parameters?brand=${encodeURIComponent(brand)}&model=${encodeURIComponent(model)}`);
+  box.innerHTML = paramChecks(parameters, selected);
+}
+
+function bindVehicleForm(root, vehicle) {
+  if (!root) return;
+  const brand = root.querySelector('[name="brand"]');
+  const model = root.querySelector('[name="model"]');
+  if (!brand || !model) return;
+  const refreshModels = async (keepModel) => {
+    const current = keepModel ? (vehicle?.model || model.value) : "";
+    model.innerHTML = modelOptions(brand.value, current);
+    await fillVehicleParams(root, brand.value, model.value, keepModel ? vehicle?.params : null);
+  };
+  brand.addEventListener("change", () => refreshModels(false));
+  model.addEventListener("change", () => fillVehicleParams(root, brand.value, model.value, null));
+  refreshModels(true);
+}
+
+function vehicleForm(vehicle = {}) {
+  return `
+    <label>Марка<select name="brand" required>${makeOptions(vehicle.brand || "")}</select></label>
+    <label>Модель<select name="model" required>${modelOptions(vehicle.brand || "", vehicle.model || "")}</select></label>
+    <label>Госномер<input name="plate" value="${esc(vehicle.plate || "")}" required></label>
+    <label>autoLogin<input name="autoLogin" value="${esc(vehicle.autoLogin || "")}" required></label>
+    <div class="param-box" data-params><p class="muted">Сначала выберите марку и модель</p></div>`;
 }
 
 function obdMark(vehicle) {
@@ -172,7 +246,10 @@ function cadSchematic(sample, vehicle) {
   </div>`;
 }
 
+let renderSeq = 0;
+
 async function render() {
+  const seq = ++renderSeq;
   showError(null);
   const view = document.getElementById("view");
   try {
@@ -180,10 +257,14 @@ async function render() {
       state.chartMap.remove();
       state.chartMap = null;
     }
-    view.innerHTML = await panels[state.panel]();
+    const html = await panels[state.panel]();
+    if (seq !== renderSeq) return;
+    view.innerHTML = html;
+    if (state.panel === "vehicles") bindVehicleForm(document.getElementById("create-vehicle"));
     if (state.panel === "charts") await drawChart();
     if (state.panel === "map") drawMap();
   } catch (error) {
+    if (seq !== renderSeq) return;
     showError(error);
   }
 }
@@ -210,7 +291,7 @@ const panels = {
     state.lists.vehicle = vehicles;
     const rows = vehicles.map((vehicle) => `<tr>
       <td class="mono">${esc(vehicle.id)}</td>
-      <td>${esc(vehicle.brand)}</td>
+      <td>${esc(vehicleTitle(vehicle) || vehicle.brand)}</td>
       <td><span class="plate">${esc(vehicle.plate)}</span></td>
       <td class="mono">${esc(vehicle.autoLogin)}</td>
       <td>${obdMark(vehicle)}<br><span class="muted">${when(vehicle.lastSeenAt)}</span><br><span class="muted">${coords(vehicle)}</span></td>
@@ -220,13 +301,11 @@ const panels = {
     </tr>`);
     return `<h1>Автомобили</h1>
       <p class="muted">Числовой id нужен при настройке Android. autoLogin тоже можно ввести в телефоне — id подтянется с сервера. Один автомобиль принадлежит только этой организации.</p>
-      <form class="form cols" data-action="create-vehicle">
-        <label>Марка<input name="brand" required></label>
-        <label>Госномер<input name="plate" required></label>
-        <label>autoLogin<input name="autoLogin" required></label>
+      <form class="form cols" data-action="create-vehicle" id="create-vehicle">
+        ${vehicleForm()}
         <label>&nbsp;<button type="submit">Добавить автомобиль</button></label>
       </form>
-      ${table(["id", "Марка", "Госномер", "autoLogin", "Связь", ""], rows)}`;
+      ${table(["id", "Марка и модель", "Госномер", "autoLogin", "Связь", ""], rows)}`;
   },
   async map() {
     const id = orgId();
@@ -236,11 +315,11 @@ const panels = {
     const from = state.trackFrom || localInput(Date.now() - 6 * 3600 * 1000);
     const to = state.trackTo || localInput(Date.now());
     const options = vehicles.map((vehicle) =>
-      `<option value="${vehicle.id}"${String(vehicle.id) === String(selected) ? " selected" : ""}>${esc(vehicle.plate)} · ${esc(vehicle.brand)}</option>`).join("");
+      `<option value="${vehicle.id}"${String(vehicle.id) === String(selected) ? " selected" : ""}>${esc(vehicle.plate)} · ${esc(vehicleTitle(vehicle) || vehicle.brand)}</option>`).join("");
     const located = vehicles.filter((vehicle) => vehicle.latitude != null && vehicle.longitude != null);
     const rows = vehicles.map((vehicle) => `<tr>
       <td><span class="plate">${esc(vehicle.plate)}</span></td>
-      <td>${esc(vehicle.brand)}</td>
+      <td>${esc(vehicleTitle(vehicle) || vehicle.brand)}</td>
       <td>${obdMark(vehicle)}</td>
       <td>${coords(vehicle)}</td>
       <td>${when(vehicle.lastSeenAt)}</td>
@@ -279,10 +358,12 @@ const panels = {
     const from = state.chartFrom || localInput(Date.now() - 6 * 3600 * 1000);
     const to = state.chartTo || localInput(Date.now());
     const options = vehicles.map((vehicle) =>
-      `<option value="${vehicle.id}"${String(vehicle.id) === String(selected) ? " selected" : ""}>${esc(vehicle.plate)} · ${esc(vehicle.brand)}</option>`).join("");
+      `<option value="${vehicle.id}"${String(vehicle.id) === String(selected) ? " selected" : ""}>${esc(vehicle.plate)} · ${esc(vehicleTitle(vehicle) || vehicle.brand)}</option>`).join("");
     const latest = selected ? await api("/api/vehicles/" + selected + "/latest") : { sample: null, vehicle: null };
     const sample = latest.sample || {};
-    const live = state.metrics.map((item) => {
+    const metrics = latest.vehicle?.metrics?.length ? latest.vehicle.metrics : state.metrics;
+    state.chartMetrics = metrics;
+    const live = metrics.map((item) => {
       const value = sample[item.key];
       const fuel = item.key === "fuelLevel" && value != null
         ? `<span class="fuel"><span style="width:${Math.max(0, Math.min(100, Number(value)))}%"></span></span>`
@@ -301,7 +382,7 @@ const panels = {
       </form>
       <div class="live">${live || "<p class='muted'>Нет текущих показаний</p>"}</div>
       <div class="chart-toolbar">
-        <label>Показание<select id="chart-metric">${metricOptions(metric)}</select></label>
+        <label>Показание<select id="chart-metric">${metricOptions(metric, metrics)}</select></label>
       </div>
       <div class="chart-wrap">
         <canvas id="chart" class="chart"></canvas>
@@ -325,7 +406,7 @@ const panels = {
     const cars = (data.vehicles || []).map((item) => `<tr>
       <td class="mono">${esc(item.vehicle.id)}</td>
       <td><span class="plate">${esc(item.vehicle.plate)}</span></td>
-      <td>${esc(item.vehicle.brand)}</td>
+      <td>${esc(vehicleTitle(item.vehicle) || item.vehicle.brand)}</td>
       <td>${esc(item.count)}</td>
       <td>${(item.metrics || []).map(esc).join(", ")}</td>
       <td>${when(item.lastAt)}</td>
@@ -385,7 +466,7 @@ function drawMap() {
       const point = [Number(vehicle.latitude), Number(vehicle.longitude)];
       bounds.push(point);
       L.marker(point).addTo(map).bindPopup(
-        `<strong class="plate">${esc(vehicle.plate)}</strong><br>${esc(vehicle.brand)}<br>${obdMark(vehicle)}<br>${when(vehicle.lastSeenAt)}`,
+        `<strong class="plate">${esc(vehicle.plate)}</strong><br>${esc(vehicleTitle(vehicle) || vehicle.brand)}<br>${obdMark(vehicle)}<br>${when(vehicle.lastSeenAt)}`,
       );
     });
   }
@@ -954,14 +1035,15 @@ async function drawChart() {
   const to = isoFromLocal(form.to.value);
   const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
   const series = {};
-  await Promise.all(state.metrics.map(async (metric) => {
+  const metrics = state.chartMetrics?.length ? state.chartMetrics : state.metrics;
+  await Promise.all(metrics.map(async (metric) => {
     series[metric.key] = await api(`/api/vehicles/${vehicleId}/series?metric=${encodeURIComponent(metric.key)}&${query}`);
   }));
   const trackData = await api(`/api/vehicles/${vehicleId}/track?${query}`);
   const track = buildTrackIndex(trackData.points || []);
   state.chartPack = { series, track };
   state.chartTrack = track;
-  state.metrics.forEach((metric) => {
+  metrics.forEach((metric) => {
     paintSpark(document.querySelector(`[data-spark="${metric.key}"]`), series[metric.key]?.points || []);
   });
   if (!state.chartMetric) state.chartMetric = "speed";
@@ -1053,8 +1135,10 @@ document.getElementById("view").addEventListener("submit", async (event) => {
         body: JSON.stringify({
           organizationId: orgId(),
           brand: field(form, "brand"),
+          model: field(form, "model"),
           plate: field(form, "plate"),
           autoLogin: field(form, "autoLogin"),
+          params: selectedParams(form),
         }),
       });
     }
@@ -1116,6 +1200,7 @@ document.getElementById("view").addEventListener("click", async (event) => {
     }
     if (rules) {
       const vehicleId = rules.dataset.rules;
+      const vehicle = (state.lists.vehicle || []).find((item) => String(item.id) === String(vehicleId));
       const list = await api("/api/vehicles/" + vehicleId + "/rules");
       state.lists.rule = list;
       const rows = list.map((rule) => `<tr>
@@ -1125,7 +1210,7 @@ document.getElementById("view").addEventListener("click", async (event) => {
         <td class="actions-cell"><button type="button" class="danger" data-delete-rule="${rule.id}">Удалить</button></td>
       </tr>`).join("");
       openDialog("Пороги автомобиля", `
-        <label>Показание<select name="metric">${metricOptions("speed")}</select></label>
+        <label>Показание<select name="metric">${metricOptions("speed", vehicle?.metrics || state.metrics)}</select></label>
         <label>Порог<input name="threshold" type="number" step="0.1" required></label>
         <label class="check"><input name="enabled" type="checkbox" checked> Включён</label>
         <div class="scroll">${table(["Показание", "Порог", "Состояние", ""], [rows || `<tr><td colspan="4" class="muted">Пока пусто</td></tr>`])}</div>
@@ -1170,16 +1255,19 @@ document.getElementById("view").addEventListener("click", async (event) => {
       }
       if (kind === "vehicle") {
         const vehicle = (state.lists.vehicle || []).find((item) => String(item.id) === String(id));
-        openDialog("Автомобиль", `
-          <label>Марка<input name="brand" value="${esc(vehicle.brand)}" required></label>
-          <label>Госномер<input name="plate" value="${esc(vehicle.plate)}" required></label>
-          <label>autoLogin<input name="autoLogin" value="${esc(vehicle.autoLogin)}" required></label>
-        `, async (form) => {
+        openDialog("Автомобиль", vehicleForm(vehicle), async (form) => {
           await api("/api/vehicles/" + id, {
             method: "PUT",
-            body: JSON.stringify({ brand: field(form, "brand"), plate: field(form, "plate"), autoLogin: field(form, "autoLogin") }),
+            body: JSON.stringify({
+              brand: field(form, "brand"),
+              model: field(form, "model"),
+              plate: field(form, "plate"),
+              autoLogin: field(form, "autoLogin"),
+              params: selectedParams(form),
+            }),
           });
         });
+        bindVehicleForm(document.getElementById("dialog-body"), vehicle);
       }
     }
     if (remove) {
@@ -1222,6 +1310,7 @@ document.getElementById("dialog-body").addEventListener("click", async (event) =
     document.getElementById("who").textContent = state.me.displayName + (state.me.login ? " · " + state.me.login : "");
     const cfg = await fetch("/api/public/config").then((response) => response.json());
     state.metrics = cfg.metrics || [];
+    state.catalog = cfg.catalog || await api("/api/catalog/vehicles");
     await loadOrgs();
     await render();
   } catch (error) {

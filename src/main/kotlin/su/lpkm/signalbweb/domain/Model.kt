@@ -2,8 +2,6 @@ package su.lpkm.signalbweb.domain
 
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
-import jakarta.persistence.EnumType
-import jakarta.persistence.Enumerated
 import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
@@ -104,6 +102,9 @@ class Vehicle(
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     var organization: Organization = Organization(),
     var brand: String = "",
+    var model: String? = "",
+    @Column(name = "selected_params", length = 4000)
+    var selectedParams: String? = "",
     var plate: String = "",
     @Column(name = "auto_login", nullable = false, unique = true, length = 64)
     var autoLogin: String = "",
@@ -145,6 +146,8 @@ class TelemetrySample(
     var timingAdvance: Double? = null,
     var runtime: Double? = null,
     var voltage: Double? = null,
+    @Column(name = "extra_json", length = 4000)
+    var extraJson: String? = null,
     var latitude: Double? = null,
     var longitude: Double? = null,
     var obdAvailable: Boolean = false,
@@ -160,8 +163,8 @@ class AlertRule(
     var id: Long = 0,
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     var vehicle: Vehicle = Vehicle(),
-    @Enumerated(EnumType.STRING)
-    var metric: Metric = Metric.SPEED,
+    @Column(nullable = false, length = 64)
+    var metric: String = Metric.SPEED.key,
     var threshold: Double = 0.0,
     var enabled: Boolean = true,
 )
@@ -178,8 +181,8 @@ class AlertEvent(
     var vehicle: Vehicle = Vehicle(),
     @ManyToOne(fetch = FetchType.LAZY)
     var rule: AlertRule? = null,
-    @Enumerated(EnumType.STRING)
-    var metric: Metric = Metric.SPEED,
+    @Column(nullable = false, length = 64)
+    var metric: String = Metric.SPEED.key,
     @Column(name = "measured_value")
     var measuredValue: Double = 0.0,
     var threshold: Double = 0.0,

@@ -44,8 +44,11 @@ class SignalbFlowTest {
         val vehicleId = idOf(
             mvc.perform(
                 post("/api/vehicles").cookie(cookie).contentType(MediaType.APPLICATION_JSON)
-                    .content("""{"organizationId":$organizationId,"brand":"УАЗ","plate":"A123BC77","autoLogin":"uaz-1"}"""),
-            ).andExpect(status().isOk).andExpect(jsonPath("$.id").isNumber).andReturn().response.contentAsString,
+                    .content("""{"organizationId":$organizationId,"brand":"УАЗ","model":"Патриот","plate":"A123BC77","autoLogin":"uaz-1"}"""),
+            ).andExpect(status().isOk).andExpect(jsonPath("$.id").isNumber)
+            .andExpect(jsonPath("$.model").value("Патриот"))
+            .andExpect(jsonPath("$.params").isArray)
+            .andReturn().response.contentAsString,
         )
         mvc.perform(
             post("/api/vehicles/$vehicleId/rules").cookie(cookie).contentType(MediaType.APPLICATION_JSON)
@@ -62,7 +65,11 @@ class SignalbFlowTest {
 
         mvc.perform(
             get("/api/device/vehicles/by-login/uaz-1").header("Authorization", "Bearer $token"),
-        ).andExpect(status().isOk).andExpect(jsonPath("$.id").value(vehicleId.toInt()))
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(vehicleId.toInt()))
+            .andExpect(jsonPath("$.brand").value("УАЗ"))
+            .andExpect(jsonPath("$.model").value("Патриот"))
+            .andExpect(jsonPath("$.parameters").isArray)
 
         mvc.perform(
             post("/api/device/telemetry").header("Authorization", "Bearer $token")

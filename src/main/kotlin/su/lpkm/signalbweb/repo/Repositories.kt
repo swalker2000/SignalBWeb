@@ -8,7 +8,6 @@ import org.springframework.data.repository.query.Param
 import su.lpkm.signalbweb.domain.Administrator
 import su.lpkm.signalbweb.domain.AlertEvent
 import su.lpkm.signalbweb.domain.AlertRule
-import su.lpkm.signalbweb.domain.Metric
 import su.lpkm.signalbweb.domain.Organization
 import su.lpkm.signalbweb.domain.RecoveryCode
 import su.lpkm.signalbweb.domain.RegistrationCode
@@ -78,6 +77,7 @@ interface TelemetrySampleRepository : JpaRepository<TelemetrySample, Long> {
             or s.engineLoad is not null or s.absLoad is not null or s.map is not null
             or s.barometric is not null or s.maf is not null or s.fuelRate is not null
             or s.timingAdvance is not null or s.runtime is not null or s.voltage is not null
+            or (s.extraJson is not null and s.extraJson <> '' and s.extraJson <> '{}')
           )
         order by s.recordedAt desc
         """,
@@ -100,6 +100,7 @@ interface TelemetrySampleRepository : JpaRepository<TelemetrySample, Long> {
             or s.engineLoad is not null or s.absLoad is not null or s.map is not null
             or s.barometric is not null or s.maf is not null or s.fuelRate is not null
             or s.timingAdvance is not null or s.runtime is not null or s.voltage is not null
+            or (s.extraJson is not null and s.extraJson <> '' and s.extraJson <> '{}')
           )
         order by s.recordedAt asc
         """,
@@ -118,7 +119,7 @@ interface TelemetrySampleRepository : JpaRepository<TelemetrySample, Long> {
 interface AlertRuleRepository : JpaRepository<AlertRule, Long> {
     fun findByVehicleId(vehicleId: Long): List<AlertRule>
     fun findByVehicleIdAndEnabledTrue(vehicleId: Long): List<AlertRule>
-    fun findByVehicleIdAndMetric(vehicleId: Long, metric: Metric): AlertRule?
+    fun findByVehicleIdAndMetric(vehicleId: Long, metric: String): AlertRule?
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from AlertRule r where r.vehicle.id = :vehicleId")
