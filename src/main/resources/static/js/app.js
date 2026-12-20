@@ -98,10 +98,88 @@ function coords(vehicle) {
   return `${Number(vehicle.latitude).toFixed(5)}, ${Number(vehicle.longitude).toFixed(5)}`;
 }
 
+function cadValue(value, digits = 1) {
+  if (value == null || value === "") return "—";
+  const number = Number(value);
+  return Number.isNaN(number) ? String(value) : number.toFixed(digits);
+}
+
+function cadSchematic(sample, vehicle) {
+  const plate = vehicle?.plate ? esc(vehicle.plate) : "ТС";
+  const coolant = cadValue(sample.coolantTemp, 0);
+  const rpm = cadValue(sample.rpm, 0);
+  const voltage = cadValue(sample.voltage, 1);
+  const fuel = cadValue(sample.fuelLevel, 0);
+  const speed = cadValue(sample.speed, 0);
+  const lat = vehicle?.latitude == null ? "—" : Number(vehicle.latitude).toFixed(5);
+  const lon = vehicle?.longitude == null ? "—" : Number(vehicle.longitude).toFixed(5);
+  return `<div class="panel cad-panel">
+    <svg viewBox="0 0 760 400" fill="none" role="img" aria-label="Чертёжная схема автомобиля ${plate}">
+      <rect width="760" height="400" fill="transparent"/>
+      <text x="24" y="28" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" letter-spacing="1.2">СХЕМА ${plate} // ПЕРЕДАЧА ТЕЛЕМЕТРИИ</text>
+      <text x="736" y="28" text-anchor="end" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11">GNSS ${lat}, ${lon}</text>
+      <path d="M48 118 V292" stroke="#76A9DA" stroke-width="1"/>
+      <path d="M42 118 H54 M42 292 H54" stroke="#76A9DA" stroke-width="1"/>
+      <path d="M92 248 H148 L168 168 C176 142 198 128 236 124 H318 C352 124 372 138 386 164 L430 248 H508 C528 248 538 258 538 274 V292 H86 V268 C86 256 88 248 92 248 Z" stroke="#F0F7FF" stroke-width="1.9" fill="rgba(17,63,110,0.35)"/>
+      <path d="M176 168 H300 C328 168 344 176 356 196 L372 228 H168 Z" stroke="#B8D8F8" stroke-width="1.3" fill="rgba(8,32,58,0.45)"/>
+      <path d="M268 168 V228" stroke="#B8D8F8" stroke-width="1.1"/>
+      <circle cx="168" cy="292" r="34" stroke="#F0F7FF" stroke-width="1.8"/>
+      <circle cx="168" cy="292" r="18" stroke="#B8D8F8" stroke-width="1.2"/>
+      <circle cx="448" cy="292" r="34" stroke="#F0F7FF" stroke-width="1.8"/>
+      <circle cx="448" cy="292" r="18" stroke="#B8D8F8" stroke-width="1.2"/>
+      <path d="M118 292 H218" stroke="#76A9DA" stroke-width="1" stroke-dasharray="10 4 2 4"/>
+      <path d="M398 292 H498" stroke="#76A9DA" stroke-width="1" stroke-dasharray="10 4 2 4"/>
+      <rect x="188" y="236" width="52" height="28" stroke="#F0F7FF" stroke-width="1.2"/>
+      <text x="214" y="254" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ДВС</text>
+      <rect x="252" y="236" width="36" height="22" stroke="#F0F7FF" stroke-width="1.2"/>
+      <text x="270" y="251" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ECU</text>
+      <rect x="300" y="238" width="28" height="20" stroke="#F0F7FF" stroke-width="1.2"/>
+      <text x="314" y="252" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">АКБ</text>
+      <rect x="392" y="236" width="46" height="24" stroke="#F0F7FF" stroke-width="1.2"/>
+      <text x="415" y="252" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">БАК</text>
+      <path d="M214 250 H415" stroke="#5CE1E6" stroke-width="1.3" stroke-dasharray="5 4"/>
+      <path d="M292 124 V96" stroke="#F0F7FF" stroke-width="1.6"/>
+      <circle cx="292" cy="92" r="3.2" fill="#5CE1E6"/>
+      <path d="M276 100 A20 20 0 0 1 308 100" stroke="#38BDF8" stroke-width="1.3"/>
+      <path d="M266 104 A32 32 0 0 1 318 104" stroke="#5CE1E6" stroke-width="1.2"/>
+      <path d="M168 348 H448" stroke="#76A9DA" stroke-width="1"/>
+      <path d="M168 342 V354 M448 342 V354" stroke="#76A9DA" stroke-width="1"/>
+      <text x="308" y="366" text-anchor="middle" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">СКОРОСТЬ ${speed} км/ч</text>
+      <path d="M214 236 V86 H118" stroke="#76A9DA" stroke-width="1"/>
+      <path d="M118 86 H196" stroke="#F0F7FF" stroke-width="1.2"/>
+      <text x="120" y="78" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">ДВС ${coolant}°C</text>
+      <text x="120" y="98" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">${rpm} об/мин</text>
+      <path d="M314 238 V70 H248" stroke="#76A9DA" stroke-width="1"/>
+      <path d="M220 70 H292" stroke="#F0F7FF" stroke-width="1.2"/>
+      <text x="220" y="62" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">АКБ ${voltage} В</text>
+      <path d="M415 236 V318 H500" stroke="#76A9DA" stroke-width="1"/>
+      <path d="M500 318 H586" stroke="#F0F7FF" stroke-width="1.2"/>
+      <text x="502" y="310" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">ТОПЛИВО ${fuel}%</text>
+      <path d="M292 92 C 390 48, 500 52, 612 118" stroke="#5CE1E6" stroke-width="1.5" stroke-dasharray="7 6">
+        <animate attributeName="stroke-dashoffset" from="0" to="-52" dur="1.4s" repeatCount="indefinite"/>
+      </path>
+      <text x="500" y="44" fill="#5CE1E6" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">MQTT / TLS</text>
+      <path d="M612 248 L636 118 L660 248" stroke="#F0F7FF" stroke-width="1.6"/>
+      <path d="M620 214 H652 M624 184 H648 M628 154 H644" stroke="#B8D8F8" stroke-width="1.2"/>
+      <path d="M636 118 V96" stroke="#F0F7FF" stroke-width="1.5"/>
+      <circle cx="636" cy="92" r="3" fill="#5CE1E6"/>
+      <path d="M612 248 H660" stroke="#F0F7FF" stroke-width="1.4"/>
+      <rect x="668" y="132" width="76" height="92" stroke="#5CE1E6" stroke-width="1.3" fill="rgba(7,28,52,0.76)"/>
+      <text x="706" y="150" text-anchor="middle" fill="#5CE1E6" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ЦОД ТЕЛЕМЕТРИИ</text>
+      <text x="676" y="178" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">${vehicle?.obdAvailable ? "OBD ONLINE" : "OBD OFF"}</text>
+      <text x="676" y="198" fill="#34D399" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">КАНАЛ LTE</text>
+    </svg>
+  </div>`;
+}
+
 async function render() {
   showError(null);
   const view = document.getElementById("view");
   try {
+    if (state.chartMap) {
+      state.chartMap.remove();
+      state.chartMap = null;
+    }
     view.innerHTML = await panels[state.panel]();
     if (state.panel === "charts") await drawChart();
     if (state.panel === "map") drawMap();
@@ -133,7 +211,7 @@ const panels = {
     const rows = vehicles.map((vehicle) => `<tr>
       <td class="mono">${esc(vehicle.id)}</td>
       <td>${esc(vehicle.brand)}</td>
-      <td>${esc(vehicle.plate)}</td>
+      <td><span class="plate">${esc(vehicle.plate)}</span></td>
       <td class="mono">${esc(vehicle.autoLogin)}</td>
       <td>${obdMark(vehicle)}<br><span class="muted">${when(vehicle.lastSeenAt)}</span><br><span class="muted">${coords(vehicle)}</span></td>
       ${rowActions("vehicle", vehicle.id, `<button type="button" class="ghost" data-open="${vehicle.id}">График</button>
@@ -161,7 +239,7 @@ const panels = {
       `<option value="${vehicle.id}"${String(vehicle.id) === String(selected) ? " selected" : ""}>${esc(vehicle.plate)} · ${esc(vehicle.brand)}</option>`).join("");
     const located = vehicles.filter((vehicle) => vehicle.latitude != null && vehicle.longitude != null);
     const rows = vehicles.map((vehicle) => `<tr>
-      <td>${esc(vehicle.plate)}</td>
+      <td><span class="plate">${esc(vehicle.plate)}</span></td>
       <td>${esc(vehicle.brand)}</td>
       <td>${obdMark(vehicle)}</td>
       <td>${coords(vehicle)}</td>
@@ -204,24 +282,40 @@ const panels = {
       `<option value="${vehicle.id}"${String(vehicle.id) === String(selected) ? " selected" : ""}>${esc(vehicle.plate)} · ${esc(vehicle.brand)}</option>`).join("");
     const latest = selected ? await api("/api/vehicles/" + selected + "/latest") : { sample: null, vehicle: null };
     const sample = latest.sample || {};
-    const live = state.metrics.map((item) => `<div class="panel"><span class="muted">${esc(item.title)}</span>
-      <strong>${sample[item.key] == null ? "—" : esc(sample[item.key])}</strong>
-      <span class="muted">${esc(item.unit)}</span></div>`).join("");
+    const live = state.metrics.map((item) => {
+      const value = sample[item.key];
+      const fuel = item.key === "fuelLevel" && value != null
+        ? `<span class="fuel"><span style="width:${Math.max(0, Math.min(100, Number(value)))}%"></span></span>`
+        : "";
+      return `<div class="panel${item.key === metric ? " active" : ""}" data-metric="${esc(item.key)}"><span class="muted">${esc(item.title)}</span>
+      <strong>${value == null ? "—" : esc(value)}</strong>
+      <span class="muted">${esc(item.unit)}</span>${fuel}
+      <canvas class="spark" data-spark="${esc(item.key)}"></canvas></div>`;
+    }).join("");
     return `<h1>Графики</h1>
       <form class="form cols" id="chart-form">
         <label>Автомобиль<select name="vehicleId">${options}</select></label>
-        <label>Показание<select name="metric">${metricOptions(metric)}</select></label>
         <label>С<input name="from" type="datetime-local" value="${esc(from)}"></label>
         <label>По<input name="to" type="datetime-local" value="${esc(to)}"></label>
         <button type="submit">Показать</button>
       </form>
       <div class="live">${live || "<p class='muted'>Нет текущих показаний</p>"}</div>
+      <div class="chart-toolbar">
+        <label>Показание<select id="chart-metric">${metricOptions(metric)}</select></label>
+      </div>
       <div class="chart-wrap">
         <canvas id="chart" class="chart"></canvas>
         <div id="chart-tip" class="chart-tip" hidden></div>
       </div>
+      <div class="chart-wrap">
+        <canvas id="chart-dist" class="chart"></canvas>
+        <div id="chart-dist-tip" class="chart-tip" hidden></div>
+      </div>
+      <div id="chart-map" class="map chart-map"></div>
+      <p class="muted chart-map-note" id="chart-map-note"></p>
       <div class="chart-stats" id="chart-stats"></div>
-      <p class="muted" id="chart-note"></p>`;
+      <p class="muted" id="chart-note"></p>
+      ${selected ? cadSchematic(sample, latest.vehicle) : ""}`;
   },
   async alerts() {
     const id = orgId();
@@ -230,7 +324,7 @@ const panels = {
     const data = id ? await api(`/api/alerts?organizationId=${id}&from=${encodeURIComponent(isoFromLocal(from))}&to=${encodeURIComponent(isoFromLocal(to))}`) : { vehicles: [], events: [] };
     const cars = (data.vehicles || []).map((item) => `<tr>
       <td class="mono">${esc(item.vehicle.id)}</td>
-      <td>${esc(item.vehicle.plate)}</td>
+      <td><span class="plate">${esc(item.vehicle.plate)}</span></td>
       <td>${esc(item.vehicle.brand)}</td>
       <td>${esc(item.count)}</td>
       <td>${(item.metrics || []).map(esc).join(", ")}</td>
@@ -238,7 +332,7 @@ const panels = {
     </tr>`);
     const events = (data.events || []).map((item) => `<tr>
       <td>${when(item.happenedAt)}</td>
-      <td>${esc(item.plate)}</td>
+      <td><span class="plate">${esc(item.plate)}</span></td>
       <td>${esc(item.title)}</td>
       <td>${esc(item.value)} ${esc(item.unit)}</td>
       <td>${esc(item.threshold)} ${esc(item.unit)}</td>
@@ -273,15 +367,15 @@ function drawMap() {
     const points = (state.trackPoints || []).map((point) => [Number(point.latitude), Number(point.longitude)]);
     points.forEach((point) => bounds.push(point));
     if (points.length > 1) {
-      L.polyline(points, { color: "#3eb6ff", weight: 4 }).addTo(map);
+      L.polyline(points, { color: "#5CE1E6", weight: 4 }).addTo(map);
     }
     if (points.length) {
       const first = state.trackPoints[0];
       const last = state.trackPoints[state.trackPoints.length - 1];
-      L.circleMarker(points[0], { radius: 8, color: "#6ddeaf", fillColor: "#6ddeaf", fillOpacity: 0.9 })
+      L.circleMarker(points[0], { radius: 8, color: "#34D399", fillColor: "#34D399", fillOpacity: 0.9 })
         .addTo(map)
         .bindPopup(`Старт<br>${when(first.t)}`);
-      L.circleMarker(points[points.length - 1], { radius: 8, color: "#ff7b7b", fillColor: "#ff7b7b", fillOpacity: 0.9 })
+      L.circleMarker(points[points.length - 1], { radius: 8, color: "#FB7185", fillColor: "#FB7185", fillOpacity: 0.9 })
         .addTo(map)
         .bindPopup(`Финиш<br>${when(last.t)}${last.speed == null ? "" : `<br>${esc(last.speed)} км/ч`}`);
     }
@@ -291,7 +385,7 @@ function drawMap() {
       const point = [Number(vehicle.latitude), Number(vehicle.longitude)];
       bounds.push(point);
       L.marker(point).addTo(map).bindPopup(
-        `<strong>${esc(vehicle.plate)}</strong><br>${esc(vehicle.brand)}<br>${obdMark(vehicle)}<br>${when(vehicle.lastSeenAt)}`,
+        `<strong class="plate">${esc(vehicle.plate)}</strong><br>${esc(vehicle.brand)}<br>${obdMark(vehicle)}<br>${when(vehicle.lastSeenAt)}`,
       );
     });
   }
@@ -336,60 +430,172 @@ function chartOffAt(chart, time) {
   }) || null;
 }
 
-function paintChart(hoverIndex = -1, hoverTime = null) {
-  const chart = state.chart;
-  if (!chart) return;
-  const { canvas, ctx, width, height, dpr, points, metric, plot } = chart;
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (value) => (value * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function buildTrackIndex(points) {
+  const track = (points || []).map((point) => ({
+    t: new Date(point.t).getTime(),
+    latitude: Number(point.latitude),
+    longitude: Number(point.longitude),
+    speed: point.speed,
+    dist: 0,
+  })).filter((point) => !Number.isNaN(point.t) && !Number.isNaN(point.latitude) && !Number.isNaN(point.longitude));
+  for (let i = 1; i < track.length; i += 1) {
+    track[i].dist = track[i - 1].dist + haversineKm(
+      track[i - 1].latitude,
+      track[i - 1].longitude,
+      track[i].latitude,
+      track[i].longitude,
+    );
+  }
+  return track;
+}
+
+function nearestTrackPoint(track, time) {
+  if (!track.length) return null;
+  let best = track[0];
+  track.forEach((point) => {
+    if (Math.abs(point.t - time) < Math.abs(best.t - time)) best = point;
+  });
+  return best;
+}
+
+function distanceAtTime(track, time) {
+  if (!track.length) return null;
+  if (time <= track[0].t) return track[0].dist;
+  if (time >= track[track.length - 1].t) return track[track.length - 1].dist;
+  for (let i = 1; i < track.length; i += 1) {
+    if (track[i].t >= time) {
+      const left = track[i - 1];
+      const right = track[i];
+      const span = right.t - left.t || 1;
+      return left.dist + ((time - left.t) / span) * (right.dist - left.dist);
+    }
+  }
+  return track[track.length - 1].dist;
+}
+
+function locatePoint(point, track) {
+  const time = new Date(point.t).getTime();
+  if (point.latitude != null && point.longitude != null) {
+    return {
+      latitude: Number(point.latitude),
+      longitude: Number(point.longitude),
+      dist: distanceAtTime(track, time),
+      t: time,
+    };
+  }
+  const nearest = nearestTrackPoint(track, time);
+  if (!nearest) return { latitude: null, longitude: null, dist: null, t: time };
+  return { latitude: nearest.latitude, longitude: nearest.longitude, dist: nearest.dist, t: time };
+}
+
+function paintSpark(canvas, points) {
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.max(40, Math.floor(rect.width));
+  const height = 36;
+  canvas.width = Math.floor(width * dpr);
+  canvas.height = Math.floor(height * dpr);
+  canvas.style.height = `${height}px`;
+  const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = "#0c1015";
+  if (!points.length) return;
+  const values = points.map((point) => Number(point.v));
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (min === max) {
+    min -= 1;
+    max += 1;
+  }
+  ctx.strokeStyle = "#5CE1E6";
+  ctx.fillStyle = "#5CE1E6";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  points.forEach((point, index) => {
+    const x = points.length === 1 ? width / 2 : (index / (points.length - 1)) * (width - 2) + 1;
+    const y = height - 3 - ((Number(point.v) - min) / (max - min)) * (height - 6);
+    if (index) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+  });
+  ctx.stroke();
+  if (points.length === 1) {
+    ctx.beginPath();
+    ctx.arc(width / 2, height / 2, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function chartXLabel(chart, value) {
+  if (chart.xMode === "dist") return `${chartTick(value)} км`;
+  return chartTime(value, chart.width < 520).replace(",", "");
+}
+
+function paintChart(chart, hoverIndex = -1, hoverX = null) {
+  if (!chart) return;
+  const { ctx, width, height, dpr, points, metric, plot } = chart;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "rgba(6, 22, 42, 0.35)";
   ctx.fillRect(0, 0, width, height);
-  const xAt = (time) => plot.left + ((time - chart.tMin) / chart.tSpan) * plot.width;
-  (chart.off || []).forEach((gap) => {
-    const left = Math.max(plot.left, xAt(new Date(gap.from).getTime()));
-    const right = Math.min(plot.left + plot.width, xAt(new Date(gap.to).getTime()));
+  const xAt = (value) => plot.left + ((value - chart.xMin) / chart.xSpan) * plot.width;
+  (chart.offBands || []).forEach((gap) => {
+    const left = Math.max(plot.left, xAt(gap.from));
+    const right = Math.min(plot.left + plot.width, xAt(gap.to));
     if (right <= left) return;
-    ctx.fillStyle = "rgba(255, 123, 123, 0.24)";
+    ctx.fillStyle = "rgba(251, 113, 133, 0.22)";
     ctx.fillRect(left, plot.top, right - left, plot.height);
   });
-  ctx.strokeStyle = "#2a3848";
+  ctx.strokeStyle = "rgba(165, 212, 255, 0.34)";
   ctx.lineWidth = 1;
   ctx.strokeRect(plot.left, plot.top, plot.width, plot.height);
-  ctx.font = "12px Segoe UI, sans-serif";
-  ctx.fillStyle = "#8e9bab";
+  ctx.font = "10px JetBrains Mono, ui-monospace, monospace";
+  ctx.fillStyle = "#76A9DA";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   chart.yTicks.forEach((tick) => {
     const y = plot.top + (1 - (tick - chart.yMin) / chart.ySpan) * plot.height;
-    ctx.strokeStyle = "#223040";
+    ctx.strokeStyle = "rgba(148, 206, 255, 0.18)";
     ctx.beginPath();
     ctx.moveTo(plot.left, y);
     ctx.lineTo(plot.left + plot.width, y);
     ctx.stroke();
-    ctx.fillStyle = "#8e9bab";
+    ctx.fillStyle = "#76A9DA";
     ctx.fillText(chartTick(tick), plot.left - 8, y);
   });
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   chart.xTicks.forEach((tick) => {
-    const x = plot.left + ((tick - chart.tMin) / chart.tSpan) * plot.width;
-    ctx.strokeStyle = "#223040";
+    const x = xAt(tick);
+    ctx.strokeStyle = "rgba(148, 206, 255, 0.18)";
     ctx.beginPath();
     ctx.moveTo(x, plot.top);
     ctx.lineTo(x, plot.top + plot.height);
     ctx.stroke();
-    ctx.fillStyle = "#8e9bab";
-    ctx.fillText(chartTime(tick, chart.width < 520).replace(",", ""), x, plot.top + plot.height + 8);
+    ctx.fillStyle = "#76A9DA";
+    ctx.fillText(chartXLabel(chart, tick), x, plot.top + plot.height + 8);
   });
   ctx.save();
   ctx.translate(14, plot.top + plot.height / 2);
   ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = "#8fd6ff";
+  ctx.fillStyle = "#5CE1E6";
   ctx.textAlign = "center";
   ctx.fillText(`${metric.title}, ${metric.unit}`, 0, 0);
   ctx.restore();
+  ctx.fillStyle = "#76A9DA";
+  ctx.textAlign = "left";
+  ctx.fillText(chart.xMode === "dist" ? "Расстояние" : "Время", plot.left, 4);
   const xy = points.map((point) => ({
-    x: xAt(new Date(point.t).getTime()),
+    x: xAt(point.x),
     y: plot.top + (1 - (Number(point.v) - chart.yMin) / chart.ySpan) * plot.height,
     point,
     t: new Date(point.t).getTime(),
@@ -412,8 +618,8 @@ function paintChart(hoverIndex = -1, hoverTime = null) {
   segments.forEach((segment) => {
     if (segment.length > 1) {
       const fill = ctx.createLinearGradient(0, plot.top, 0, plot.top + plot.height);
-      fill.addColorStop(0, "rgba(62, 182, 255, 0.28)");
-      fill.addColorStop(1, "rgba(62, 182, 255, 0.02)");
+      fill.addColorStop(0, "rgba(92, 225, 230, 0.28)");
+      fill.addColorStop(1, "rgba(92, 225, 230, 0.02)");
       ctx.beginPath();
       segment.forEach((item, index) => index ? ctx.lineTo(item.x, item.y) : ctx.moveTo(item.x, item.y));
       ctx.lineTo(segment[segment.length - 1].x, plot.top + plot.height);
@@ -422,21 +628,21 @@ function paintChart(hoverIndex = -1, hoverTime = null) {
       ctx.fillStyle = fill;
       ctx.fill();
     }
-    ctx.strokeStyle = "#3eb6ff";
+    ctx.strokeStyle = "#5CE1E6";
     ctx.lineWidth = 2;
     ctx.beginPath();
     segment.forEach((item, index) => index ? ctx.lineTo(item.x, item.y) : ctx.moveTo(item.x, item.y));
     ctx.stroke();
     if (segment.length === 1) {
-      ctx.fillStyle = "#3eb6ff";
+      ctx.fillStyle = "#5CE1E6";
       ctx.beginPath();
       ctx.arc(segment[0].x, segment[0].y, 5, 0, Math.PI * 2);
       ctx.fill();
     }
   });
-  if (hoverTime != null) {
-    const x = xAt(hoverTime);
-    ctx.strokeStyle = chartOffAt(chart, hoverTime) ? "#ff7b7b" : "#8fd6ff";
+  if (hoverX != null) {
+    const x = xAt(hoverX);
+    ctx.strokeStyle = "#5CE1E6";
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(x, plot.top);
@@ -444,35 +650,59 @@ function paintChart(hoverIndex = -1, hoverTime = null) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  if (hoverIndex >= 0 && xy[hoverIndex] && hoverTime != null && !chartOffAt(chart, hoverTime)) {
+  if (hoverIndex >= 0 && xy[hoverIndex]) {
     const item = xy[hoverIndex];
-    ctx.fillStyle = "#e7eef5";
+    ctx.fillStyle = "#F0F7FF";
     ctx.beginPath();
     ctx.arc(item.x, item.y, 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#3eb6ff";
+    ctx.strokeStyle = "#5CE1E6";
     ctx.stroke();
   }
   chart.xy = xy;
 }
 
-function bindChartHover() {
-  const canvas = document.getElementById("chart");
-  const tip = document.getElementById("chart-tip");
+function highlightChartPlace(time, source) {
+  const track = state.chartTrack || [];
+  if (time == null) {
+    if (state.chartHoverMarker) state.chartHoverMarker.setStyle({ opacity: 0, fillOpacity: 0 });
+    return;
+  }
+  const nearest = nearestTrackPoint(track, time);
+  const marker = state.chartHoverMarker;
+  if (marker && nearest) {
+    marker.setLatLng([nearest.latitude, nearest.longitude]);
+    marker.setStyle({ opacity: 1, fillOpacity: 0.95 });
+  } else if (marker) {
+    marker.setStyle({ opacity: 0, fillOpacity: 0 });
+  }
+  [state.chart, state.chartDist].forEach((chart) => {
+    if (!chart) return;
+    let best = -1;
+    chart.points.forEach((point, index) => {
+      const pointTime = new Date(point.t).getTime();
+      if (best < 0 || Math.abs(pointTime - time) < Math.abs(new Date(chart.points[best].t).getTime() - time)) best = index;
+    });
+    const hoverX = best >= 0 ? chart.points[best].x : null;
+    if (chart !== source) paintChart(chart, best, hoverX);
+  });
+}
+
+function bindChartHover(chart, tipId) {
+  const canvas = chart?.canvas;
+  const tip = document.getElementById(tipId);
   if (!canvas || !tip) return;
   canvas.onmousemove = (event) => {
-    const chart = state.chart;
-    if (!chart) return;
     const rect = canvas.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const plot = chart.plot;
     if (x < plot.left || x > plot.left + plot.width) {
       tip.hidden = true;
-      paintChart(-1);
+      paintChart(chart, -1);
+      highlightChartPlace(null, chart);
       return;
     }
-    const time = chart.tMin + ((x - plot.left) / plot.width) * chart.tSpan;
-    const off = chartOffAt(chart, time);
+    const hoverX = chart.xMin + ((x - plot.left) / plot.width) * chart.xSpan;
     let best = -1;
     if (chart.xy?.length) {
       best = 0;
@@ -480,42 +710,33 @@ function bindChartHover() {
         if (Math.abs(item.x - x) < Math.abs(chart.xy[best].x - x)) best = index;
       });
     }
-    paintChart(off ? -1 : best, time);
+    paintChart(chart, best, hoverX);
     tip.hidden = false;
-    if (off) {
-      tip.innerHTML = `<strong>Машина выключена</strong><br>Время: ${esc(chartTime(time))}<br>Показаний не было больше 3 минут`;
-      tip.style.left = `${Math.min(Math.max(x + 12, 8), rect.width - 220)}px`;
-      tip.style.top = "28px";
-      return;
-    }
     if (best < 0) {
       tip.hidden = true;
       return;
     }
     const point = chart.points[best];
-    tip.innerHTML = `<strong>${esc(chart.metric.title)}</strong><br>Время: ${esc(chartTime(point.t))}<br>Значение: ${esc(chartTick(Number(point.v)))} ${esc(chart.metric.unit)}`;
-    const left = Math.min(Math.max(chart.xy[best].x + 12, 8), rect.width - 180);
-    const top = Math.min(Math.max(chart.xy[best].y - 48, 8), rect.height - 72);
+    const place = locatePoint(point, state.chartTrack || []);
+    const coords = place.latitude == null ? "нет координат" : `${place.latitude.toFixed(5)}, ${place.longitude.toFixed(5)}`;
+    const dist = place.dist == null ? "" : `<br>Путь: ${esc(chartTick(place.dist))} км`;
+    tip.innerHTML = `<strong>${esc(chart.metric.title)}</strong><br>Время: ${esc(chartTime(point.t))}<br>Значение: ${esc(chartTick(Number(point.v)))} ${esc(chart.metric.unit)}<br>${esc(coords)}${dist}`;
+    const left = Math.min(Math.max(chart.xy[best].x + 12, 8), rect.width - 200);
+    const top = Math.min(Math.max(chart.xy[best].y - 56, 8), rect.height - 92);
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;
+    highlightChartPlace(new Date(point.t).getTime(), chart);
   };
   canvas.onmouseleave = () => {
     tip.hidden = true;
-    paintChart(-1);
+    paintChart(chart, -1);
+    paintChart(state.chart, -1);
+    paintChart(state.chartDist, -1);
+    if (state.chartHoverMarker) state.chartHoverMarker.setStyle({ opacity: 0, fillOpacity: 0 });
   };
 }
 
-async function drawChart() {
-  const canvas = document.getElementById("chart");
-  if (!canvas) return;
-  const form = document.getElementById("chart-form");
-  const vehicleId = form.vehicleId.value;
-  if (!vehicleId) return;
-  const metricKey = form.metric.value;
-  const from = isoFromLocal(form.from.value);
-  const to = isoFromLocal(form.to.value);
-  const data = await api(`/api/vehicles/${vehicleId}/series?metric=${encodeURIComponent(metricKey)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-  const points = data.points || [];
+function prepareChart(canvas, data, points, xMode, track) {
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
   const cssWidth = Math.max(320, Math.floor(rect.width));
@@ -523,9 +744,19 @@ async function drawChart() {
   canvas.width = Math.floor(cssWidth * dpr);
   canvas.height = Math.floor(cssHeight * dpr);
   canvas.style.height = `${cssHeight}px`;
-  const plot = { left: 64, top: 18, width: cssWidth - 84, height: cssHeight - 62 };
-  const values = points.map((point) => Number(point.v));
-  const times = points.map((point) => new Date(point.t).getTime()).filter((value) => !Number.isNaN(value));
+  const plot = { left: 64, top: 22, width: cssWidth - 84, height: cssHeight - 66 };
+  const mapped = points.map((point) => {
+    const place = locatePoint(point, track);
+    const time = new Date(point.t).getTime();
+    return {
+      ...point,
+      x: xMode === "dist" ? place.dist : time,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      dist: place.dist,
+    };
+  }).filter((point) => point.x != null && !Number.isNaN(point.x));
+  const values = mapped.map((point) => Number(point.v));
   let yMin = values.length ? Math.min(...values) : 0;
   let yMax = values.length ? Math.max(...values) : 1;
   if (yMin === yMax) {
@@ -535,44 +766,162 @@ async function drawChart() {
   const pad = (yMax - yMin) * 0.08;
   yMin -= pad;
   yMax += pad;
-  let tMin = new Date(data.from).getTime();
-  let tMax = new Date(data.to).getTime();
-  if (Number.isNaN(tMin) || Number.isNaN(tMax) || tMin === tMax) {
-    tMin = times.length ? Math.min(...times) : Date.now() - 3600_000;
-    tMax = times.length ? Math.max(...times) : Date.now();
+  let xMin;
+  let xMax;
+  if (xMode === "dist") {
+    xMin = 0;
+    xMax = track.length ? track[track.length - 1].dist : 1;
+    if (xMax <= 0) xMax = 1;
+  } else {
+    xMin = new Date(data.from).getTime();
+    xMax = new Date(data.to).getTime();
+    if (Number.isNaN(xMin) || Number.isNaN(xMax) || xMin === xMax) {
+      const times = mapped.map((point) => point.x);
+      xMin = times.length ? Math.min(...times) : Date.now() - 3600_000;
+      xMax = times.length ? Math.max(...times) : Date.now();
+    }
   }
-  if (tMin === tMax) {
-    tMin -= 60_000;
-    tMax += 60_000;
-  }
-  const tSpan = Math.max(tMax - tMin, 1);
+  const xSpan = Math.max(xMax - xMin, xMode === "dist" ? 0.01 : 1);
   const yTicks = niceTicks(yMin, yMax, 5);
   yMin = Math.min(yMin, yTicks[0]);
   yMax = Math.max(yMax, yTicks[yTicks.length - 1]);
   const xTicks = [];
   const xCount = cssWidth < 520 ? 3 : 6;
-  for (let i = 0; i < xCount; i += 1) xTicks.push(tMin + (tSpan * i) / Math.max(xCount - 1, 1));
-  state.chart = {
+  for (let i = 0; i < xCount; i += 1) xTicks.push(xMin + (xSpan * i) / Math.max(xCount - 1, 1));
+  const offBands = (data.off || []).map((gap) => {
+    if (xMode === "dist") {
+      return {
+        from: distanceAtTime(track, new Date(gap.from).getTime()) ?? 0,
+        to: distanceAtTime(track, new Date(gap.to).getTime()) ?? 0,
+      };
+    }
+    return { from: new Date(gap.from).getTime(), to: new Date(gap.to).getTime() };
+  });
+  return {
     canvas,
     ctx: canvas.getContext("2d"),
     width: cssWidth,
     height: cssHeight,
     dpr,
-    points,
+    points: mapped,
     off: data.off || [],
+    offBands,
     metric: data.metric,
     plot,
     yMin,
     ySpan: yMax - yMin || 1,
-    tMin,
-    tSpan,
+    xMin,
+    xSpan,
     yTicks,
     xTicks,
+    xMode,
   };
-  paintChart(-1);
-  bindChartHover();
+}
+
+function drawChartMap() {
+  const node = document.getElementById("chart-map");
+  const note = document.getElementById("chart-map-note");
+  if (!node || typeof L === "undefined") return;
+  if (state.chartMap) {
+    state.chartMap.remove();
+    state.chartMap = null;
+  }
+  const map = L.map(node, { scrollWheelZoom: true });
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap",
+    maxZoom: 19,
+  }).addTo(map);
+  const track = state.chartTrack || [];
+  const latlngs = track.map((point) => [point.latitude, point.longitude]);
+  if (latlngs.length > 1) L.polyline(latlngs, { color: "#5CE1E6", weight: 4 }).addTo(map);
+  if (latlngs.length) {
+    L.circleMarker(latlngs[0], { radius: 7, color: "#34D399", fillColor: "#34D399", fillOpacity: 0.9 }).addTo(map);
+    L.circleMarker(latlngs[latlngs.length - 1], { radius: 7, color: "#FB7185", fillColor: "#FB7185", fillOpacity: 0.9 }).addTo(map);
+    map.fitBounds(latlngs, { padding: [24, 24] });
+  } else {
+    map.setView([55.75, 37.62], 10);
+  }
+  state.chartHoverMarker = L.circleMarker(latlngs[0] || [55.75, 37.62], {
+    radius: 8,
+    color: "#F0F7FF",
+    fillColor: "#5CE1E6",
+    fillOpacity: 0,
+    opacity: 0,
+    weight: 2,
+  }).addTo(map);
+  map.on("mousemove", (event) => {
+    if (!track.length) return;
+    let best = track[0];
+    let bestDist = Infinity;
+    track.forEach((point) => {
+      const dist = map.latLngToContainerPoint(event.latlng).distanceTo(
+        map.latLngToContainerPoint([point.latitude, point.longitude]),
+      );
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = point;
+      }
+    });
+    if (bestDist > 28) return;
+    highlightChartPlace(best.t, null);
+    paintChart(state.chart, -1, state.chart?.xMode === "dist" ? best.dist : best.t);
+    const timeChart = state.chart;
+    if (timeChart?.points.length) {
+      let bestIndex = 0;
+      timeChart.points.forEach((point, index) => {
+        if (Math.abs(new Date(point.t).getTime() - best.t) < Math.abs(new Date(timeChart.points[bestIndex].t).getTime() - best.t)) {
+          bestIndex = index;
+        }
+      });
+      paintChart(timeChart, bestIndex, new Date(timeChart.points[bestIndex].t).getTime());
+    }
+    const distChart = state.chartDist;
+    if (distChart?.points.length) {
+      let bestIndex = 0;
+      distChart.points.forEach((point, index) => {
+        if (Math.abs((point.dist ?? 0) - best.dist) < Math.abs((distChart.points[bestIndex].dist ?? 0) - best.dist)) {
+          bestIndex = index;
+        }
+      });
+      paintChart(distChart, bestIndex, distChart.points[bestIndex].x);
+    }
+    if (state.chartHoverMarker) {
+      state.chartHoverMarker.setLatLng([best.latitude, best.longitude]);
+      state.chartHoverMarker.setStyle({ opacity: 1, fillOpacity: 0.95 });
+    }
+  });
+  map.on("mouseout", () => {
+    paintChart(state.chart, -1);
+    paintChart(state.chartDist, -1);
+    if (state.chartHoverMarker) state.chartHoverMarker.setStyle({ opacity: 0, fillOpacity: 0 });
+  });
+  state.chartMap = map;
+  if (note) {
+    note.textContent = track.length
+      ? `Маршрут за период: ${track.length} точек, ${chartTick(track[track.length - 1].dist)} км. Наведите курсор на график или карту.`
+      : "За период нет точек маршрута";
+  }
+  setTimeout(() => map.invalidateSize(), 50);
+}
+
+function drawSelectedCharts() {
+  const pack = state.chartPack;
+  if (!pack) return;
+  const metricKey = state.chartMetric || "speed";
+  const data = pack.series[metricKey];
+  const canvas = document.getElementById("chart");
+  const distCanvas = document.getElementById("chart-dist");
+  if (!data || !canvas || !distCanvas) return;
+  state.chart = prepareChart(canvas, data, data.points || [], "time", pack.track);
+  state.chartDist = prepareChart(distCanvas, data, data.points || [], "dist", pack.track);
+  paintChart(state.chart, -1);
+  paintChart(state.chartDist, -1);
+  bindChartHover(state.chart, "chart-tip");
+  bindChartHover(state.chartDist, "chart-dist-tip");
   const stats = document.getElementById("chart-stats");
   const note = document.getElementById("chart-note");
+  const points = data.points || [];
+  const values = points.map((point) => Number(point.v));
   if (!points.length) {
     stats.innerHTML = "";
     const offCount = (data.off || []).length;
@@ -592,7 +941,34 @@ async function drawChart() {
     ["Последнее", last],
   ].map(([title, value]) => `<div class="panel"><span class="muted">${title}</span><strong>${esc(chartTick(value))}</strong><span class="muted">${esc(data.metric.unit)}</span></div>`).join("");
   const offCount = (data.off || []).length;
-  note.textContent = `${data.metric.title}: ${points.length} точек с ${chartTime(points[0].t)} по ${chartTime(points[points.length - 1].t)}. Наведите курсор на график, чтобы увидеть время и значение.${offCount ? " Красным отмечены периоды, когда машина считалась выключенной: показаний не было больше 3 минут." : ""}`;
+  note.textContent = `${data.metric.title}: ${points.length} точек с ${chartTime(points[0].t)} по ${chartTime(points[points.length - 1].t)}. Наведите курсор на график, чтобы увидеть время, значение и место.${offCount ? " Красным отмечены периоды, когда машина считалась выключенной: показаний не было больше 3 минут." : ""}`;
+}
+
+async function drawChart() {
+  const canvas = document.getElementById("chart");
+  if (!canvas) return;
+  const form = document.getElementById("chart-form");
+  const vehicleId = form.vehicleId.value;
+  if (!vehicleId) return;
+  const from = isoFromLocal(form.from.value);
+  const to = isoFromLocal(form.to.value);
+  const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  const series = {};
+  await Promise.all(state.metrics.map(async (metric) => {
+    series[metric.key] = await api(`/api/vehicles/${vehicleId}/series?metric=${encodeURIComponent(metric.key)}&${query}`);
+  }));
+  const trackData = await api(`/api/vehicles/${vehicleId}/track?${query}`);
+  const track = buildTrackIndex(trackData.points || []);
+  state.chartPack = { series, track };
+  state.chartTrack = track;
+  state.metrics.forEach((metric) => {
+    paintSpark(document.querySelector(`[data-spark="${metric.key}"]`), series[metric.key]?.points || []);
+  });
+  if (!state.chartMetric) state.chartMetric = "speed";
+  const select = document.getElementById("chart-metric");
+  if (select) select.value = state.chartMetric;
+  drawSelectedCharts();
+  drawChartMap();
 }
 
 function openDialog(title, body, onSave) {
@@ -644,7 +1020,6 @@ document.getElementById("view").addEventListener("submit", async (event) => {
   if (form.id === "chart-form") {
     event.preventDefault();
     state.chartVehicle = form.vehicleId.value;
-    state.chartMetric = form.metric.value;
     state.chartFrom = form.from.value;
     state.chartTo = form.to.value;
     await render();
@@ -690,7 +1065,27 @@ document.getElementById("view").addEventListener("submit", async (event) => {
   }
 });
 
+document.getElementById("view").addEventListener("change", (event) => {
+  if (event.target.id !== "chart-metric") return;
+  state.chartMetric = event.target.value;
+  document.querySelectorAll(".live .panel").forEach((panel) => {
+    panel.classList.toggle("active", panel.dataset.metric === state.chartMetric);
+  });
+  drawSelectedCharts();
+});
+
 document.getElementById("view").addEventListener("click", async (event) => {
+  const metricCard = event.target.closest("[data-metric]");
+  if (metricCard && state.panel === "charts") {
+    state.chartMetric = metricCard.dataset.metric;
+    const select = document.getElementById("chart-metric");
+    if (select) select.value = state.chartMetric;
+    document.querySelectorAll(".live .panel").forEach((panel) => {
+      panel.classList.toggle("active", panel.dataset.metric === state.chartMetric);
+    });
+    drawSelectedCharts();
+    return;
+  }
   if (event.target.closest("#map-refresh")) {
     await render();
     return;

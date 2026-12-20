@@ -111,7 +111,12 @@ class FleetService(
         val points = downsample(
             rows.mapNotNull { sample ->
                 val value = sample.valueOf(metric) ?: return@mapNotNull null
-                mapOf("t" to sample.recordedAt.toString(), "v" to value)
+                mapOf(
+                    "t" to sample.recordedAt.toString(),
+                    "v" to value,
+                    "latitude" to sample.latitude,
+                    "longitude" to sample.longitude,
+                )
             },
         )
         return mapOf(

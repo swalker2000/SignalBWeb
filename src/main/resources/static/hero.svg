@@ -1,68 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 340" fill="none">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#121a22"/>
-      <stop offset="1" stop-color="#0b1015"/>
-    </linearGradient>
-    <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#245872"/>
-      <stop offset="1" stop-color="#143447"/>
-    </linearGradient>
-    <linearGradient id="cabin" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1c4a63"/>
-      <stop offset="1" stop-color="#123246"/>
-    </linearGradient>
-    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#b7ecff" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#1d6f96" stop-opacity="0.18"/>
-    </linearGradient>
-    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1b2630"/>
-      <stop offset="1" stop-color="#0e141a"/>
-    </linearGradient>
-    <radialGradient id="lamp" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#f4fbff"/>
-      <stop offset="1" stop-color="#7ad4ff"/>
-    </radialGradient>
-  </defs>
-  <rect width="520" height="340" fill="url(#sky)"/>
-  <circle cx="86" cy="58" r="18" fill="#8fd6ff" opacity="0.12"/>
-  <circle cx="86" cy="58" r="7" fill="#d7f3ff" opacity="0.55"/>
-  <path d="M0 214 C80 198 150 206 230 214 C320 224 400 196 520 210 V340 H0 Z" fill="url(#road)"/>
-  <path d="M70 214 L150 250 H370 L450 214" stroke="#2f4254" stroke-width="2"/>
-  <path d="M118 214 L176 268 H344 L402 214" stroke="#3eb6ff" stroke-width="1.2" opacity="0.45"/>
-  <path d="M248 222 V248" stroke="#8fd6ff" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
-  <path d="M248 262 V292" stroke="#8fd6ff" stroke-width="3" stroke-linecap="round" opacity="0.4"/>
-  <path d="M248 306 V328" stroke="#8fd6ff" stroke-width="3" stroke-linecap="round" opacity="0.28"/>
-  <ellipse cx="260" cy="268" rx="148" ry="12" fill="#000" opacity="0.38"/>
-  <path d="M168 118 C176 86 204 70 260 70 C316 70 344 86 352 118 L368 168 H152 Z" fill="url(#cabin)" stroke="#7ad4ff" stroke-width="2"/>
-  <path d="M186 118 C192 96 214 84 260 84 C306 84 328 96 334 118 L342 150 H178 Z" fill="url(#glass)" stroke="#c5eeff" stroke-width="1.4"/>
-  <path d="M260 86 V148" stroke="#d7f3ff" stroke-width="1.2" opacity="0.55"/>
-  <path d="M198 128 H322" stroke="#9fe4ff" stroke-width="1" opacity="0.35"/>
-  <path d="M148 168 H372 L392 214 H128 Z" fill="url(#hood)" stroke="#7ad4ff" stroke-width="2"/>
-  <path d="M168 176 H352 L362 206 H158 Z" fill="#16384c" opacity="0.55"/>
-  <path d="M214 182 H306 V204 H214 Z" fill="#0f2430" stroke="#3eb6ff" stroke-width="1.3"/>
-  <path d="M222 188 H298 M222 194 H298 M222 200 H298" stroke="#7ad4ff" stroke-width="1.1"/>
-  <rect x="146" y="178" width="42" height="18" rx="3" fill="url(#lamp)" stroke="#e8f6ff" stroke-width="1"/>
-  <rect x="332" y="178" width="42" height="18" rx="3" fill="url(#lamp)" stroke="#e8f6ff" stroke-width="1"/>
-  <path d="M128 214 H392 L398 236 H122 Z" fill="#123246" stroke="#8fd6ff" stroke-width="1.6"/>
-  <path d="M150 220 H196" stroke="#ff7b7b" stroke-width="3" stroke-linecap="round"/>
-  <path d="M324 220 H370" stroke="#e8f6ff" stroke-width="3" stroke-linecap="round"/>
-  <path d="M138 150 H152 V168 H132 Z" fill="#16384c" stroke="#3eb6ff" stroke-width="1.2"/>
-  <path d="M368 150 H382 L388 168 H368 Z" fill="#16384c" stroke="#3eb6ff" stroke-width="1.2"/>
-  <path d="M176 96 H196" stroke="#8fd6ff" stroke-width="2" stroke-linecap="round"/>
-  <path d="M324 96 H344" stroke="#8fd6ff" stroke-width="2" stroke-linecap="round"/>
-  <g>
-    <ellipse cx="168" cy="248" rx="28" ry="28" fill="#0b1015" stroke="#3eb6ff" stroke-width="3"/>
-    <circle cx="168" cy="248" r="16" fill="#13202a" stroke="#7ad4ff" stroke-width="2"/>
-    <circle cx="168" cy="248" r="5" fill="#d7f3ff"/>
-    <path d="M168 234 V262 M154 248 H182 M158 238 L178 258 M178 238 L158 258" stroke="#3eb6ff" stroke-width="1.2"/>
-    <ellipse cx="352" cy="248" rx="28" ry="28" fill="#0b1015" stroke="#3eb6ff" stroke-width="3"/>
-    <circle cx="352" cy="248" r="16" fill="#13202a" stroke="#7ad4ff" stroke-width="2"/>
-    <circle cx="352" cy="248" r="5" fill="#d7f3ff"/>
-    <path d="M352 234 V262 M338 248 H366 M342 238 L362 258 M362 238 L342 258" stroke="#3eb6ff" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" fill="none">
+  <rect width="760" height="400" fill="#0C3156"/>
+  <g stroke="#94CEFF" stroke-opacity="0.12">
+    <path d="M0 20 H760 M0 40 H760 M0 60 H760 M0 80 H760 M0 100 H760 M0 120 H760 M0 140 H760 M0 160 H760 M0 180 H760 M0 200 H760 M0 220 H760 M0 240 H760 M0 260 H760 M0 280 H760 M0 300 H760 M0 320 H760 M0 340 H760 M0 360 H760 M0 380 H760"/>
+    <path d="M20 0 V400 M40 0 V400 M60 0 V400 M80 0 V400 M100 0 V400 M120 0 V400 M140 0 V400 M160 0 V400 M180 0 V400 M200 0 V400 M220 0 V400 M240 0 V400 M260 0 V400 M280 0 V400 M300 0 V400 M320 0 V400 M340 0 V400 M360 0 V400 M380 0 V400 M400 0 V400 M420 0 V400 M440 0 V400 M460 0 V400 M480 0 V400 M500 0 V400 M520 0 V400 M540 0 V400 M560 0 V400 M580 0 V400 M600 0 V400 M620 0 V400 M640 0 V400 M660 0 V400 M680 0 V400 M700 0 V400 M720 0 V400 M740 0 V400"/>
   </g>
-  <path d="M214 52 C236 28 284 28 306 52" stroke="#3eb6ff" stroke-width="1.6"/>
-  <path d="M228 40 C242 22 278 22 292 40" stroke="#7ad4ff" stroke-width="1.3"/>
-  <circle cx="260" cy="18" r="4.5" fill="#8fd6ff"/>
+  <g stroke="#94CEFF" stroke-opacity="0.22">
+    <path d="M0 100 H760 M0 200 H760 M0 300 H760"/>
+    <path d="M100 0 V400 M200 0 V400 M300 0 V400 M400 0 V400 M500 0 V400 M600 0 V400 M700 0 V400"/>
+  </g>
+  <text x="24" y="28" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" letter-spacing="1.2">СХЕМА ТС-01 // ПЕРЕДАЧА ТЕЛЕМЕТРИИ</text>
+  <text x="736" y="28" text-anchor="end" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11">МАСШТАБ 1:50</text>
+
+  <!-- dimension height -->
+  <path d="M48 118 V292" stroke="#76A9DA" stroke-width="1"/>
+  <path d="M42 118 H54 M42 292 H54" stroke="#76A9DA" stroke-width="1"/>
+  <text x="36" y="210" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10" transform="rotate(-90 36 210)">1 780 мм</text>
+
+  <!-- vehicle contour -->
+  <path d="M92 248 H148 L168 168 C176 142 198 128 236 124 H318 C352 124 372 138 386 164 L430 248 H508 C528 248 538 258 538 274 V292 H86 V268 C86 256 88 248 92 248 Z" stroke="#F0F7FF" stroke-width="1.9" fill="rgba(17,63,110,0.35)"/>
+  <path d="M176 168 H300 C328 168 344 176 356 196 L372 228 H168 Z" stroke="#B8D8F8" stroke-width="1.3" fill="rgba(8,32,58,0.45)"/>
+  <path d="M268 168 V228" stroke="#B8D8F8" stroke-width="1.1"/>
+  <path d="M148 248 H430" stroke="#F0F7FF" stroke-width="1.2"/>
+
+  <!-- wheels -->
+  <circle cx="168" cy="292" r="34" stroke="#F0F7FF" stroke-width="1.8"/>
+  <circle cx="168" cy="292" r="18" stroke="#B8D8F8" stroke-width="1.2"/>
+  <circle cx="168" cy="292" r="4" fill="#5CE1E6"/>
+  <circle cx="448" cy="292" r="34" stroke="#F0F7FF" stroke-width="1.8"/>
+  <circle cx="448" cy="292" r="18" stroke="#B8D8F8" stroke-width="1.2"/>
+  <circle cx="448" cy="292" r="4" fill="#5CE1E6"/>
+  <path d="M118 292 H218" stroke="#76A9DA" stroke-width="1" stroke-dasharray="10 4 2 4"/>
+  <path d="M398 292 H498" stroke="#76A9DA" stroke-width="1" stroke-dasharray="10 4 2 4"/>
+
+  <!-- internals -->
+  <rect x="188" y="236" width="52" height="28" stroke="#F0F7FF" stroke-width="1.2"/>
+  <text x="214" y="254" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ДВС</text>
+  <rect x="252" y="236" width="36" height="22" stroke="#F0F7FF" stroke-width="1.2"/>
+  <text x="270" y="251" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ECU</text>
+  <rect x="300" y="238" width="28" height="20" stroke="#F0F7FF" stroke-width="1.2"/>
+  <text x="314" y="252" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">АКБ</text>
+  <rect x="392" y="236" width="46" height="24" stroke="#F0F7FF" stroke-width="1.2"/>
+  <text x="415" y="252" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">БАК</text>
+  <path d="M214 250 H415" stroke="#5CE1E6" stroke-width="1.3" stroke-dasharray="5 4"/>
+  <text x="318" y="232" fill="#5CE1E6" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">CAN 500 кбит/с</text>
+
+  <!-- antenna -->
+  <path d="M292 124 V96" stroke="#F0F7FF" stroke-width="1.6"/>
+  <circle cx="292" cy="92" r="3.2" fill="#5CE1E6"/>
+  <path d="M276 100 A20 20 0 0 1 308 100" stroke="#38BDF8" stroke-width="1.3"/>
+  <path d="M266 104 A32 32 0 0 1 318 104" stroke="#5CE1E6" stroke-width="1.2" opacity="0.8"/>
+  <path d="M256 108 A44 44 0 0 1 328 108" stroke="#94CEFF" stroke-width="1.1" opacity="0.5"/>
+
+  <!-- wheelbase dimension -->
+  <path d="M168 348 H448" stroke="#76A9DA" stroke-width="1"/>
+  <path d="M168 342 V354 M448 342 V354" stroke="#76A9DA" stroke-width="1"/>
+  <path d="M168 348 L176 344 M168 348 L176 352 M448 348 L440 344 M448 348 L440 352" stroke="#76A9DA" stroke-width="1"/>
+  <text x="308" y="366" text-anchor="middle" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">БАЗА 2 860 мм</text>
+  <path d="M86 376 H538" stroke="#76A9DA" stroke-width="1"/>
+  <path d="M86 370 V382 M538 370 V382" stroke="#76A9DA" stroke-width="1"/>
+  <text x="312" y="394" text-anchor="middle" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">ДЛИНА 4 780 мм</text>
+
+  <!-- callouts -->
+  <path d="M214 236 V86 H118" stroke="#76A9DA" stroke-width="1"/>
+  <path d="M118 86 H196" stroke="#F0F7FF" stroke-width="1.2"/>
+  <text x="120" y="78" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">ДВС 91°C</text>
+  <text x="120" y="98" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">2 450 об/мин</text>
+
+  <path d="M314 238 V70 H248" stroke="#76A9DA" stroke-width="1"/>
+  <path d="M220 70 H292" stroke="#F0F7FF" stroke-width="1.2"/>
+  <text x="220" y="62" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">АКБ 13.8 В</text>
+  <text x="220" y="82" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">НОРМА</text>
+
+  <path d="M415 236 V318 H500" stroke="#76A9DA" stroke-width="1"/>
+  <path d="M500 318 H586" stroke="#F0F7FF" stroke-width="1.2"/>
+  <text x="502" y="310" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">ТОПЛИВО 64%</text>
+  <text x="502" y="330" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">CAN ONLINE</text>
+
+  <!-- radio beam -->
+  <path d="M292 92 C 390 48, 500 52, 612 118" stroke="#5CE1E6" stroke-width="1.5" stroke-dasharray="7 6">
+    <animate attributeName="stroke-dashoffset" from="0" to="-52" dur="1.4s" repeatCount="indefinite"/>
+  </path>
+  <text x="500" y="44" fill="#5CE1E6" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">MQTT / TLS · 12.4 кБ/с</text>
+  <text x="500" y="62" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">GNSS 11 спутн. · 7.8 кБ/с</text>
+
+  <!-- tower -->
+  <path d="M612 248 L636 118 L660 248" stroke="#F0F7FF" stroke-width="1.6"/>
+  <path d="M620 214 H652 M624 184 H648 M628 154 H644" stroke="#B8D8F8" stroke-width="1.2"/>
+  <path d="M636 118 V96" stroke="#F0F7FF" stroke-width="1.5"/>
+  <circle cx="636" cy="92" r="3" fill="#5CE1E6"/>
+  <path d="M622 100 A18 18 0 0 1 650 100" stroke="#38BDF8" stroke-width="1.2"/>
+  <path d="M612 248 H660" stroke="#F0F7FF" stroke-width="1.4"/>
+  <text x="636" y="268" text-anchor="middle" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">БС 4G LTE</text>
+
+  <!-- hub -->
+  <rect x="668" y="132" width="76" height="92" stroke="#5CE1E6" stroke-width="1.3" fill="rgba(7,28,52,0.76)"/>
+  <text x="706" y="150" text-anchor="middle" fill="#5CE1E6" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ЦОД ТЕЛЕМЕТРИИ</text>
+  <text x="676" y="170" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">КАНАЛ LTE</text>
+  <text x="676" y="186" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">MQTT IN</text>
+  <text x="676" y="202" fill="#34D399" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">ONLINE</text>
+  <path d="M660 168 H668" stroke="#5CE1E6" stroke-width="1.2" stroke-dasharray="4 3"/>
 </svg>
