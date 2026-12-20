@@ -104,6 +104,31 @@ class SignalbFlowTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$[0].latitude").value(55.751))
             .andExpect(jsonPath("$[0].longitude").value(37.621))
+
+        val obdStart = java.time.Instant.parse("2026-12-19T10:00:00Z")
+        val gpsOnly = (1..12).joinToString(",") { minute ->
+            val at = obdStart.plusSeconds(minute * 60L)
+            """{"recordedAt":"$at","obdAvailable":false,"latitude":55.76,"longitude":37.63}"""
+        }
+        val obdEnd = obdStart.plusSeconds(13 * 60)
+        mvc.perform(
+            post("/api/device/telemetry").header("Authorization", "Bearer $token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """{"vehicleId":$vehicleId,"obdAvailable":false,"samples":[{"recordedAt":"$obdStart","speed":40,"rpm":900,"obdAvailable":true,"latitude":55.75,"longitude":37.62},$gpsOnly,{"recordedAt":"$obdEnd","speed":42,"rpm":910,"obdAvailable":true,"latitude":55.77,"longitude":37.64}]}""",
+                ),
+        ).andExpect(status().isOk).andExpect(jsonPath("$.stored").value(14))
+
+        val gpsGapFrom = obdStart.minusSeconds(60)
+        val gpsGapTo = obdEnd.plusSeconds(60)
+        mvc.perform(
+            get("/api/vehicles/$vehicleId/series?metric=rpm&from=$gpsGapFrom&to=$gpsGapTo").cookie(cookie),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.points.length()").value(2))
+            .andExpect(jsonPath("$.off.length()").value(1))
+            .andExpect(jsonPath("$.off[0].from").value(obdStart.plusSeconds(3 * 60).toString()))
+            .andExpect(jsonPath("$.off[0].to").value(obdEnd.toString()))
     }
 
     @Test

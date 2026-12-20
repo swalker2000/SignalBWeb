@@ -66,6 +66,50 @@ interface TelemetrySampleRepository : JpaRepository<TelemetrySample, Long> {
         recordedAt: Instant,
     ): TelemetrySample?
 
+    @Query(
+        """
+        select s from TelemetrySample s
+        where s.vehicle.id = :vehicleId
+          and s.recordedAt < :recordedAt
+          and (
+            s.speed is not null or s.rpm is not null or s.coolantTemp is not null
+            or s.intakeTemp is not null or s.ambientTemp is not null or s.oilTemp is not null
+            or s.throttle is not null or s.pedal is not null or s.fuelLevel is not null
+            or s.engineLoad is not null or s.absLoad is not null or s.map is not null
+            or s.barometric is not null or s.maf is not null or s.fuelRate is not null
+            or s.timingAdvance is not null or s.runtime is not null or s.voltage is not null
+          )
+        order by s.recordedAt desc
+        """,
+    )
+    fun findObdReadingsBefore(
+        @Param("vehicleId") vehicleId: Long,
+        @Param("recordedAt") recordedAt: Instant,
+        pageable: Pageable,
+    ): List<TelemetrySample>
+
+    @Query(
+        """
+        select s from TelemetrySample s
+        where s.vehicle.id = :vehicleId
+          and s.recordedAt > :recordedAt
+          and (
+            s.speed is not null or s.rpm is not null or s.coolantTemp is not null
+            or s.intakeTemp is not null or s.ambientTemp is not null or s.oilTemp is not null
+            or s.throttle is not null or s.pedal is not null or s.fuelLevel is not null
+            or s.engineLoad is not null or s.absLoad is not null or s.map is not null
+            or s.barometric is not null or s.maf is not null or s.fuelRate is not null
+            or s.timingAdvance is not null or s.runtime is not null or s.voltage is not null
+          )
+        order by s.recordedAt asc
+        """,
+    )
+    fun findObdReadingsAfter(
+        @Param("vehicleId") vehicleId: Long,
+        @Param("recordedAt") recordedAt: Instant,
+        pageable: Pageable,
+    ): List<TelemetrySample>
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from TelemetrySample s where s.vehicle.id = :vehicleId")
     fun deleteByVehicleId(@Param("vehicleId") vehicleId: Long)

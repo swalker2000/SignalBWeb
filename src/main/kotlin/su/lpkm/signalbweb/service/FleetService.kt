@@ -8,6 +8,7 @@ import su.lpkm.signalbweb.domain.AlertRule
 import su.lpkm.signalbweb.domain.Metric
 import su.lpkm.signalbweb.domain.TelemetrySample
 import su.lpkm.signalbweb.domain.Vehicle
+import su.lpkm.signalbweb.domain.hasObdReading
 import su.lpkm.signalbweb.domain.valueOf
 import su.lpkm.signalbweb.repo.AlertEventRepository
 import su.lpkm.signalbweb.repo.AlertRuleRepository
@@ -119,7 +120,12 @@ class FleetService(
             "from" to from.toString(),
             "to" to to.toString(),
             "points" to points,
-            "off" to offIntervals(vehicle.id, from, to, rows.map { it.recordedAt }),
+            "off" to offIntervals(
+                vehicle.id,
+                from,
+                to,
+                rows.filter { it.hasObdReading() }.map { it.recordedAt },
+            ),
         )
     }
 
@@ -333,8 +339,9 @@ class FleetService(
         inRange: List<Instant>,
     ): List<Map<String, String>> {
         val gap = Duration.ofMinutes(3)
-        val before = samples.findFirstByVehicleIdAndRecordedAtBeforeOrderByRecordedAtDesc(vehicleId, from)?.recordedAt
-        val after = samples.findFirstByVehicleIdAndRecordedAtAfterOrderByRecordedAtAsc(vehicleId, to)?.recordedAt
+        val nearest = PageRequest.of(0, 1)
+        val before = samples.findObdReadingsBefore(vehicleId, from, nearest).firstOrNull()?.recordedAt
+        val after = samples.findObdReadingsAfter(vehicleId, to, nearest).firstOrNull()?.recordedAt
         val marks = buildList {
             if (before != null) add(before)
             addAll(inRange)

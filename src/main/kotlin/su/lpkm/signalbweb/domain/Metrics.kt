@@ -29,6 +29,8 @@ enum class Metric(
     }
 }
 
+fun TelemetrySample.hasObdReading(): Boolean = Metric.entries.any { valueOf(it) != null }
+
 fun TelemetrySample.valueOf(metric: Metric): Double? = when (metric) {
     Metric.SPEED -> speed
     Metric.RPM -> rpm
