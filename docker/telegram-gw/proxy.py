@@ -24,9 +24,31 @@ class Handler(BaseHTTPRequestHandler):
         self.forward()
 
     def do_POST(self):
+        self.forward(self.read_body())
+
+    def read_body(self):
+        encoding = (self.headers.get("Transfer-Encoding") or "").lower()
+        if "chunked" in encoding:
+            return self.read_chunked()
         length = int(self.headers.get("Content-Length", "0") or "0")
-        body = self.rfile.read(length) if length else None
-        self.forward(body)
+        return self.rfile.read(length) if length else b""
+
+    def read_chunked(self):
+        chunks = []
+        while True:
+            line = self.rfile.readline(65537)
+            if not line:
+                break
+            size = int(line.split(b";", 1)[0].strip() or b"0", 16)
+            if size == 0:
+                while True:
+                    trailer = self.rfile.readline(65537)
+                    if trailer in (b"\r\n", b"\n", b""):
+                        break
+                break
+            chunks.append(self.rfile.read(size))
+            self.rfile.read(2)
+        return b"".join(chunks)
 
     def forward(self, body=None):
         request = urllib.request.Request(UPSTREAM + self.path, data=body, method=self.command)
