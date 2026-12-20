@@ -214,7 +214,7 @@ class SuperAdminService(
         "id" to vehicle.id,
         "organization" to vehicle.organization.name,
         "brand" to vehicle.brand,
-        "model" to vehicle.model.orEmpty(),
+        "model" to su.lpkm.signalbweb.domain.VehicleCatalog.displayModel(vehicle.brand, vehicle.model),
         "plate" to vehicle.plate,
         "autoLogin" to vehicle.autoLogin,
         "obdAvailable" to vehicle.obdAvailable,

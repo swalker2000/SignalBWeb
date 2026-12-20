@@ -92,8 +92,9 @@ class FleetService(
         val nextBrand = required(brand, "марку автомобиля")
         val nextModel = required(model.ifBlank { vehicle.model.orEmpty() }, "модель автомобиля")
         VehicleCatalog.findMake(nextBrand) ?: throw ApiException(400, "Выберите марку из списка")
-        VehicleCatalog.findModel(nextBrand, nextModel)
+        val foundModel = VehicleCatalog.findModel(nextBrand, nextModel)
             ?: throw ApiException(400, "Выберите модель из списка для этой марки")
+        val storedModel = VehicleCatalog.modelKey(foundModel)
         val nextPlate = normalizePlate(plate)
         val nextLogin = normalizeAutoLogin(autoLogin)
         val samePlate = vehicles.findByOrganizationIdAndPlateIgnoreCase(vehicle.organization.id, nextPlate)
@@ -104,9 +105,9 @@ class FleetService(
         if (sameLogin != null && sameLogin.id != vehicle.id) {
             throw ApiException(409, "Такой autoLogin уже занят")
         }
-        val modelChanged = vehicle.brand != nextBrand || vehicle.model.orEmpty() != nextModel
+        val modelChanged = vehicle.brand != nextBrand || VehicleCatalog.modelKey(nextBrand, vehicle.model) != storedModel
         vehicle.brand = nextBrand
-        vehicle.model = nextModel
+        vehicle.model = storedModel
         vehicle.plate = nextPlate
         vehicle.autoLogin = nextLogin
         val requested = when {
@@ -114,7 +115,7 @@ class FleetService(
             modelChanged || vehicle.selectedParams.isNullOrBlank() -> null
             else -> VehicleCatalog.parseKeys(vehicle.selectedParams)
         }
-        vehicle.selectedParams = VehicleCatalog.joinKeys(VehicleCatalog.resolveKeys(nextBrand, nextModel, requested))
+        vehicle.selectedParams = VehicleCatalog.joinKeys(VehicleCatalog.resolveKeys(nextBrand, storedModel, requested))
     }
 
     @Transactional(readOnly = true)
@@ -310,7 +311,8 @@ class FleetService(
         "organizationId" to vehicle.organization.id,
         "organizationName" to vehicle.organization.name,
         "brand" to vehicle.brand,
-        "model" to vehicle.model.orEmpty(),
+        "model" to VehicleCatalog.displayModel(vehicle.brand, vehicle.model),
+        "modelKey" to VehicleCatalog.modelKey(vehicle.brand, vehicle.model),
         "plate" to vehicle.plate,
         "autoLogin" to vehicle.autoLogin,
         "lastSeenAt" to vehicle.lastSeenAt?.toString(),

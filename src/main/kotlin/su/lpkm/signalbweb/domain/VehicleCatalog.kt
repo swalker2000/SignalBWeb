@@ -133,15 +133,53 @@ object VehicleCatalog {
         mapOf(
             "name" to make.name,
             "models" to make.models.map { model ->
-                mapOf("name" to model.name, "powertrain" to model.powertrain.name.lowercase())
+                mapOf(
+                    "name" to model.name,
+                    "key" to modelKey(model),
+                    "label" to modelLabel(make, model),
+                    "powertrain" to model.powertrain.name.lowercase(),
+                )
             },
         )
     }
 
     fun findMake(brand: String): VehicleMake? = makeByName[brand.trim().lowercase()]
 
-    fun findModel(brand: String, model: String?): VehicleModel? =
-        findMake(brand)?.models?.firstOrNull { it.name.equals(model.orEmpty().trim(), ignoreCase = true) }
+    fun findModel(brand: String, model: String?): VehicleModel? {
+        val make = findMake(brand) ?: return null
+        val raw = model.orEmpty().trim()
+        if (raw.isBlank()) return null
+        make.models.firstOrNull { modelKey(it).equals(raw, ignoreCase = true) }?.let { return it }
+        make.models.firstOrNull { modelLabel(make, it).equals(raw, ignoreCase = true) }?.let { return it }
+        val byName = make.models.filter { it.name.equals(raw, ignoreCase = true) }
+        return byName.singleOrNull() ?: byName.firstOrNull()
+    }
+
+    fun modelKey(model: VehicleModel): String = "${model.name}|${model.powertrain.name.lowercase()}"
+
+    fun modelKey(brand: String, model: String?): String =
+        findModel(brand, model)?.let { modelKey(it) } ?: model.orEmpty()
+
+    fun displayModel(brand: String, model: String?): String {
+        val make = findMake(brand) ?: return model.orEmpty()
+        val found = findModel(brand, model) ?: return model.orEmpty()
+        return modelLabel(make, found)
+    }
+
+    fun canonicalModel(brand: String, model: String): String =
+        findModel(brand, model)?.let { modelKey(it) } ?: model
+
+    private fun modelLabel(make: VehicleMake, model: VehicleModel): String {
+        val duplicates = make.models.count { it.name.equals(model.name, ignoreCase = true) } > 1
+        return if (duplicates) "${model.name} · ${powertrainTitle(model.powertrain)}" else model.name
+    }
+
+    private fun powertrainTitle(powertrain: Powertrain): String = when (powertrain) {
+        Powertrain.PETROL -> "бензин"
+        Powertrain.DIESEL -> "дизель"
+        Powertrain.HYBRID -> "гибрид"
+        Powertrain.ELECTRIC -> "электро"
+    }
 
     fun requireModel(brand: String, model: String): VehicleModel =
         findModel(brand, model) ?: throw IllegalArgumentException("unknown model")

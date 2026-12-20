@@ -97,11 +97,28 @@ function makeOptions(selected) {
     `<option value="${esc(item.name)}"${item.name === selected ? " selected" : ""}>${esc(item.name)}</option>`).join("");
 }
 
+function modelKey(item) {
+  return item.key || `${item.name}|${item.powertrain || ""}`;
+}
+
+function modelLabel(item) {
+  return item.label || item.name;
+}
+
+function modelSelected(item, selected, models) {
+  if (!selected) return false;
+  if (selected === modelKey(item) || selected === modelLabel(item) || selected === item.name) {
+    if (selected === item.name) return models.find((entry) => entry.name === item.name) === item;
+    return true;
+  }
+  return false;
+}
+
 function modelOptions(brand, selected) {
   const make = state.catalog.find((item) => item.name === brand);
   const models = make?.models || [];
   return `<option value="">Выберите модель</option>` + models.map((item) =>
-    `<option value="${esc(item.name)}"${item.name === selected ? " selected" : ""}>${esc(item.name)}</option>`).join("");
+    `<option value="${esc(modelKey(item))}"${modelSelected(item, selected, models) ? " selected" : ""}>${esc(modelLabel(item))}</option>`).join("");
 }
 
 function paramChecks(parameters, selected) {
@@ -144,7 +161,7 @@ function bindVehicleForm(root, vehicle) {
   const model = root.querySelector('[name="model"]');
   if (!brand || !model) return;
   const refreshModels = async (keepModel) => {
-    const current = keepModel ? (vehicle?.model || model.value) : "";
+    const current = keepModel ? (vehicle?.modelKey || vehicle?.model || model.value) : "";
     model.innerHTML = modelOptions(brand.value, current);
     await fillVehicleParams(root, brand.value, model.value, keepModel ? vehicle?.params : null);
   };
@@ -156,7 +173,7 @@ function bindVehicleForm(root, vehicle) {
 function vehicleForm(vehicle = {}) {
   return `
     <label>Марка<select name="brand" required>${makeOptions(vehicle.brand || "")}</select></label>
-    <label>Модель<select name="model" required>${modelOptions(vehicle.brand || "", vehicle.model || "")}</select></label>
+    <label>Модель<select name="model" required>${modelOptions(vehicle.brand || "", vehicle.modelKey || vehicle.model || "")}</select></label>
     <label>Госномер<input name="plate" value="${esc(vehicle.plate || "")}" required></label>
     <label>autoLogin<input name="autoLogin" value="${esc(vehicle.autoLogin || "")}" required></label>
     <div class="param-box" data-params><p class="muted">Сначала выберите марку и модель</p></div>`;
