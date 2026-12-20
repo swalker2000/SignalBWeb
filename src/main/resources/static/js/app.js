@@ -1,4 +1,4 @@
-const state = { panel: "orgs", orgId: null, me: null, orgs: [], lists: {}, metrics: [], catalog: [] };
+const state = { panel: "orgs", orgId: null, me: null, orgs: [], lists: {}, metrics: [], catalog: [], dashId: null, dashBoard: null, dashMaps: [], dashCharts: [], dashTracks: {} };
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -274,12 +274,14 @@ async function render() {
       state.chartMap.remove();
       state.chartMap = null;
     }
+    if (typeof clearDashboardMaps === "function") clearDashboardMaps();
     const html = await panels[state.panel]();
     if (seq !== renderSeq) return;
     view.innerHTML = html;
     if (state.panel === "vehicles") bindVehicleForm(document.getElementById("create-vehicle"));
     if (state.panel === "charts") await drawChart();
     if (state.panel === "map") drawMap();
+    if (state.panel === "dashboards" && typeof drawDashboard === "function") await drawDashboard();
   } catch (error) {
     if (seq !== renderSeq) return;
     showError(error);
@@ -1099,6 +1101,10 @@ document.querySelectorAll(".side nav button").forEach((button) => {
   button.addEventListener("click", () => {
     state.panel = button.dataset.panel;
     if (state.panel === "map") state.trackVehicle = null;
+    if (state.panel === "dashboards") {
+      state.dashId = null;
+      state.dashBoard = null;
+    }
     document.querySelectorAll(".side nav button").forEach((item) => item.classList.toggle("active", item === button));
     render();
   });
@@ -1106,6 +1112,8 @@ document.querySelectorAll(".side nav button").forEach((button) => {
 
 document.getElementById("org").addEventListener("change", () => {
   state.orgId = orgId();
+  state.dashId = null;
+  state.dashBoard = null;
   render();
 });
 

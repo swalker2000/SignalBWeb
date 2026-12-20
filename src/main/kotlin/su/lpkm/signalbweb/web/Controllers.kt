@@ -16,6 +16,7 @@ import su.lpkm.signalbweb.domain.Administrator
 import su.lpkm.signalbweb.domain.Metric
 import su.lpkm.signalbweb.security.SessionService
 import su.lpkm.signalbweb.security.SuperAdminService
+import su.lpkm.signalbweb.service.DashboardService
 import su.lpkm.signalbweb.service.DirectoryService
 import su.lpkm.signalbweb.service.FleetService
 import su.lpkm.signalbweb.service.TelemetryService
@@ -166,6 +167,7 @@ class SuperController(
 class CatalogController(
     private val directory: DirectoryService,
     private val fleet: FleetService,
+    private val dashboards: DashboardService,
 ) {
     @GetMapping("/api/catalog/vehicles")
     fun catalogVehicles(request: HttpServletRequest): List<Map<String, Any?>> {
@@ -220,6 +222,38 @@ class CatalogController(
         @PathVariable id: Long,
         @RequestBody body: Map<String, String?>,
     ) = directory.transferOwnership(admin(request), id, body["login"].orEmpty())
+
+    @GetMapping("/api/organizations/{id}/dashboards")
+    fun dashboards(request: HttpServletRequest, @PathVariable id: Long) =
+        dashboards.list(admin(request), id)
+
+    @PostMapping("/api/organizations/{id}/dashboards")
+    fun createDashboard(request: HttpServletRequest, @PathVariable id: Long, @RequestBody body: Map<String, Any?>) =
+        dashboards.create(admin(request), id, body.str("name"))
+
+    @GetMapping("/api/dashboards/{id}")
+    fun dashboard(request: HttpServletRequest, @PathVariable id: Long) =
+        dashboards.get(admin(request), id)
+
+    @PutMapping("/api/dashboards/{id}")
+    fun updateDashboard(request: HttpServletRequest, @PathVariable id: Long, @RequestBody body: Map<String, Any?>): Map<String, Any?> {
+        val widgets = when (val raw = body["widgets"]) {
+            null -> null
+            is List<*> -> raw.mapNotNull { item ->
+                @Suppress("UNCHECKED_CAST")
+                item as? Map<String, Any?>
+            }
+            else -> throw ApiException(400, "Некорректный список блоков")
+        }
+        val name = body["name"]?.toString()
+        return dashboards.update(admin(request), id, name, widgets)
+    }
+
+    @DeleteMapping("/api/dashboards/{id}")
+    fun deleteDashboard(request: HttpServletRequest, @PathVariable id: Long): Map<String, Boolean> {
+        dashboards.delete(admin(request), id)
+        return mapOf("ok" to true)
+    }
 
     @GetMapping("/api/vehicles")
     fun vehicles(request: HttpServletRequest, @RequestParam organizationId: Long) =

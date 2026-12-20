@@ -16,6 +16,7 @@ class DirectoryService(
     private val administrators: AdministratorRepository,
     private val vehicles: VehicleRepository,
     @Lazy private val fleet: FleetService,
+    @Lazy private val dashboards: DashboardService,
 ) {
     @Transactional(readOnly = true)
     fun organizationsOf(admin: Administrator): List<Map<String, Any?>> =
@@ -38,6 +39,7 @@ class DirectoryService(
     @Transactional
     fun deleteOrganization(admin: Administrator, organizationId: Long) {
         val organization = requireOwner(admin, organizationId)
+        dashboards.deleteByOrganization(organizationId)
         vehicles.findByOrganizationId(organizationId).forEach { fleet.deleteVehicleInternal(it) }
         organization.admins.clear()
         organizations.saveAndFlush(organization)

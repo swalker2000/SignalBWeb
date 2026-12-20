@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param
 import su.lpkm.signalbweb.domain.Administrator
 import su.lpkm.signalbweb.domain.AlertEvent
 import su.lpkm.signalbweb.domain.AlertRule
+import su.lpkm.signalbweb.domain.Dashboard
 import su.lpkm.signalbweb.domain.Organization
 import su.lpkm.signalbweb.domain.RecoveryCode
 import su.lpkm.signalbweb.domain.RegistrationCode
@@ -114,6 +115,15 @@ interface TelemetrySampleRepository : JpaRepository<TelemetrySample, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from TelemetrySample s where s.vehicle.id = :vehicleId")
     fun deleteByVehicleId(@Param("vehicleId") vehicleId: Long)
+}
+
+interface DashboardRepository : JpaRepository<Dashboard, Long> {
+    fun findByOrganizationIdOrderByNameAsc(organizationId: Long): List<Dashboard>
+    fun findByOrganizationIdAndNameIgnoreCase(organizationId: Long, name: String): Dashboard?
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from Dashboard d where d.organization.id = :organizationId")
+    fun deleteByOrganizationId(@Param("organizationId") organizationId: Long)
 }
 
 interface AlertRuleRepository : JpaRepository<AlertRule, Long> {

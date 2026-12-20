@@ -16,6 +16,7 @@ import su.lpkm.signalbweb.repo.AlertEventRepository
 import su.lpkm.signalbweb.repo.OrganizationRepository
 import su.lpkm.signalbweb.repo.RegistrationCodeRepository
 import su.lpkm.signalbweb.repo.VehicleRepository
+import su.lpkm.signalbweb.service.DashboardService
 import su.lpkm.signalbweb.service.FleetService
 import su.lpkm.signalbweb.web.ApiException
 import java.security.MessageDigest
@@ -35,6 +36,7 @@ class SuperAdminService(
     private val vehicles: VehicleRepository,
     private val alerts: AlertEventRepository,
     private val fleet: FleetService,
+    private val dashboards: DashboardService,
     private val sessions: SessionService,
 ) {
     private val random = SecureRandom()
@@ -173,6 +175,7 @@ class SuperAdminService(
     @Transactional
     fun deleteOrganization(id: Long) {
         val organization = organizations.findById(id).orElseThrow { ApiException(404, "Организация не найдена") }
+        dashboards.deleteByOrganization(id)
         vehicles.findByOrganizationId(id).forEach { fleet.deleteVehicleInternal(it) }
         organization.admins.clear()
         organizations.saveAndFlush(organization)

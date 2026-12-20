@@ -8,8 +8,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -136,6 +138,38 @@ class SignalbFlowTest {
             .andExpect(jsonPath("$.off.length()").value(1))
             .andExpect(jsonPath("$.off[0].from").value(obdStart.plusSeconds(3 * 60).toString()))
             .andExpect(jsonPath("$.off[0].to").value(obdEnd.toString()))
+
+        val dashboardId = idOf(
+            mvc.perform(
+                post("/api/organizations/$organizationId/dashboards").cookie(cookie)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"name":"Рейс"}"""),
+            ).andExpect(status().isOk)
+                .andExpect(jsonPath("$.name").value("Рейс"))
+                .andReturn().response.contentAsString,
+        )
+        mvc.perform(
+            post("/api/organizations/$organizationId/dashboards").cookie(cookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"name":"рейс"}"""),
+        ).andExpect(status().isConflict)
+        mvc.perform(
+            put("/api/dashboards/$dashboardId")
+                .cookie(cookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"widgets":[{"type":"chart","vehicleId":$vehicleId,"metric":"speed","xAxis":"distance"},{"type":"map","vehicleId":$vehicleId}]}"""),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.widgets.length()").value(2))
+            .andExpect(jsonPath("$.widgets[0].xAxis").value("distance"))
+        mvc.perform(get("/api/organizations/$organizationId/dashboards").cookie(cookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.length()").value(1))
+        mvc.perform(
+            delete("/api/vehicles/$vehicleId").cookie(cookie),
+        ).andExpect(status().isOk)
+        mvc.perform(get("/api/dashboards/$dashboardId").cookie(cookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.widgets.length()").value(0))
     }
 
     @Test

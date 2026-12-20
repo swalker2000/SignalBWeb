@@ -171,6 +171,23 @@ class AlertRule(
 
 @Entity
 @Table(
+    name = "dashboards",
+    uniqueConstraints = [UniqueConstraint(columnNames = ["organization_id", "name"])],
+)
+class Dashboard(
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    var id: Long = 0,
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    var organization: Organization = Organization(),
+    @Column(nullable = false, length = 80)
+    var name: String = "",
+    @Column(name = "widgets_json", nullable = false, length = 16000)
+    var widgetsJson: String = "[]",
+    var createdAt: Instant = Instant.now(),
+)
+
+@Entity
+@Table(
     name = "alert_events",
     indexes = [Index(name = "idx_alert_time", columnList = "happened_at")],
 )

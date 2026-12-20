@@ -1,5 +1,6 @@
 package su.lpkm.signalbweb.service
 
+import org.springframework.context.annotation.Lazy
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -30,6 +31,7 @@ class FleetService(
     private val samples: TelemetrySampleRepository,
     private val rules: AlertRuleRepository,
     private val alerts: AlertEventRepository,
+    @Lazy private val dashboards: DashboardService,
 ) {
     @Transactional(readOnly = true)
     fun vehiclesOf(admin: Administrator, organizationId: Long): List<Map<String, Any?>> {
@@ -75,6 +77,7 @@ class FleetService(
 
     @Transactional
     fun deleteVehicleInternal(vehicle: Vehicle) {
+        dashboards.stripVehicle(vehicle.id)
         alerts.deleteByVehicleId(vehicle.id)
         rules.deleteByVehicleId(vehicle.id)
         samples.deleteByVehicleId(vehicle.id)
@@ -275,6 +278,14 @@ class FleetService(
             to,
             PageRequest.of(0, 200),
         ).map { alertDto(it) }
+    }
+
+    @Transactional(readOnly = true)
+    fun requireVehicleInOrg(organizationId: Long, vehicleId: Long): Vehicle {
+        val vehicle = vehicles.findById(vehicleId).orElseThrow { ApiException(404, "Автомобиль не найден") }
+        if (vehicle.organization.id != organizationId) throw ApiException(404, "Автомобиль не найден")
+        vehicle.organization.name
+        return vehicle
     }
 
     @Transactional(readOnly = true)
