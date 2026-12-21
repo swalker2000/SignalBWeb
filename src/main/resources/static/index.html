@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/app.css?v=hero2">
 </head>
 <body>
   <div class="wrap">
@@ -33,19 +33,29 @@
           Кабинет хранит автомобили организаций, графики, карту и алерты.
         </p>
         <ul class="points">
-          <li>Автомобиль принадлежит одной организации</li>
           <li>График любого показания за период</li>
           <li>Карта автомобилей и маршрут за период</li>
           <li>Алерт при превышении порога</li>
+          <li>Возможность ограничивать уровень доступа к системе телеметрии у водителей</li>
         </ul>
         <div class="actions">
           <a href="/login.html">Открыть кабинет</a>
           <a class="ghost" href="/register.html">Регистрация</a>
         </div>
       </div>
-      <div class="hero-art">
-        <img src="/hero.svg" alt="Чертёжная схема автомобиля и передачи телеметрии">
-      </div>
+      <figure class="hero-art">
+        <div class="hero-sheet">
+          <div class="hero-sheet-head">
+            <span>Схема ТС // передача телеметрии</span>
+            <span>Масштаб 1:50</span>
+          </div>
+          <img src="/hero.png?v=3" alt="Чертёжная схема УАЗ Хантер и передачи телеметрии">
+          <div class="hero-sheet-foot">
+            <span>ДВС · ECU · АКБ · бак · CAN</span>
+            <span>MQTT / TLS → LTE → ЦОД</span>
+          </div>
+        </div>
+      </figure>
     </section>
 
     <section class="features">

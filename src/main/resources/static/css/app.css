@@ -187,7 +187,7 @@ label.check input { width: 1.15rem; height: 1.15rem; padding: 0; accent-color: v
 .nav a:hover { color: var(--bp-accent); }
 .hero {
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-columns: 0.92fr 1.08fr;
   gap: 2rem;
   align-items: center;
   width: 100vw;
@@ -236,13 +236,34 @@ label.check input { width: 1.15rem; height: 1.15rem; padding: 0; accent-color: v
   height: 0.4rem;
   background: var(--bp-accent-bright);
 }
-.hero-art img {
-  width: min(100%, 620px);
-  height: auto;
-  display: block;
-  margin-left: auto;
+.hero-art {
+  margin: 0;
+  width: 100%;
+}
+.hero-sheet {
   border: 1px solid var(--bp-border);
   background: var(--bp-surface);
+}
+.hero-sheet-head,
+.hero-sheet-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.45rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bp-ink-muted);
+}
+.hero-sheet-head { border-bottom: 1px solid var(--bp-border-dim); }
+.hero-sheet-foot { border-top: 1px solid var(--bp-border-dim); }
+.hero-art img {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #071e38;
 }
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.2rem; }
 .actions a {
@@ -469,8 +490,6 @@ code, .mono, .plate {
   height: 100%;
   background: var(--bp-accent-bright);
 }
-.cad-panel { margin: 1rem 0; overflow: hidden; }
-.cad-panel svg { width: 100%; height: auto; display: block; }
 .stamp {
   display: grid;
   grid-template-columns: 1.4fr 0.8fr 0.8fr 0.8fr;
@@ -491,7 +510,9 @@ code, .mono, .plate {
   .hero, .grid, .grid.two, .features, .shell, .form.cols, .stamp, .param-grid { grid-template-columns: 1fr; }
   .shell { display: block; }
   .top { flex-wrap: wrap; }
-  .hero-art img { margin: 0 auto; }
+  .hero-art { margin: 0 auto; }
+  .hero-sheet-head,
+  .hero-sheet-foot { flex-wrap: wrap; }
   .side { border-right: 0; border-bottom: 1px solid var(--bp-border); }
   .side nav { grid-template-columns: repeat(2, 1fr); }
   .stamp div { border-right: 0; border-bottom: 1px solid var(--bp-border-dim); }

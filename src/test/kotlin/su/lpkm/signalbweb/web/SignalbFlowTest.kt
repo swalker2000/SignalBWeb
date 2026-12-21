@@ -28,7 +28,7 @@ class SignalbFlowTest {
         val page = String(index, Charsets.UTF_8)
         assertTrue(page.contains("Машина в рейсе"))
         assertTrue(page.contains("Администратору"))
-        assertTrue(page.contains("Пикап") || page.contains("пикап") || page.contains("hero.svg"))
+        assertTrue(page.contains("Пикап") || page.contains("пикап") || page.contains("hero.png"))
 
         val login = mvc.perform(
             post("/api/auth/login")

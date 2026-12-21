@@ -189,80 +189,6 @@ function coords(vehicle) {
   return `${Number(vehicle.latitude).toFixed(5)}, ${Number(vehicle.longitude).toFixed(5)}`;
 }
 
-function cadValue(value, digits = 1) {
-  if (value == null || value === "") return "—";
-  const number = Number(value);
-  return Number.isNaN(number) ? String(value) : number.toFixed(digits);
-}
-
-function cadSchematic(sample, vehicle) {
-  const plate = vehicle?.plate ? esc(vehicle.plate) : "ТС";
-  const coolant = cadValue(sample.coolantTemp, 0);
-  const rpm = cadValue(sample.rpm, 0);
-  const voltage = cadValue(sample.voltage, 1);
-  const fuel = cadValue(sample.fuelLevel, 0);
-  const speed = cadValue(sample.speed, 0);
-  const lat = vehicle?.latitude == null ? "—" : Number(vehicle.latitude).toFixed(5);
-  const lon = vehicle?.longitude == null ? "—" : Number(vehicle.longitude).toFixed(5);
-  return `<div class="panel cad-panel">
-    <svg viewBox="0 0 760 400" fill="none" role="img" aria-label="Чертёжная схема автомобиля ${plate}">
-      <rect width="760" height="400" fill="transparent"/>
-      <text x="24" y="28" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" letter-spacing="1.2">СХЕМА ${plate} // ПЕРЕДАЧА ТЕЛЕМЕТРИИ</text>
-      <text x="736" y="28" text-anchor="end" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11">GNSS ${lat}, ${lon}</text>
-      <path d="M48 118 V292" stroke="#76A9DA" stroke-width="1"/>
-      <path d="M42 118 H54 M42 292 H54" stroke="#76A9DA" stroke-width="1"/>
-      <path d="M92 248 H148 L168 168 C176 142 198 128 236 124 H318 C352 124 372 138 386 164 L430 248 H508 C528 248 538 258 538 274 V292 H86 V268 C86 256 88 248 92 248 Z" stroke="#F0F7FF" stroke-width="1.9" fill="rgba(17,63,110,0.35)"/>
-      <path d="M176 168 H300 C328 168 344 176 356 196 L372 228 H168 Z" stroke="#B8D8F8" stroke-width="1.3" fill="rgba(8,32,58,0.45)"/>
-      <path d="M268 168 V228" stroke="#B8D8F8" stroke-width="1.1"/>
-      <circle cx="168" cy="292" r="34" stroke="#F0F7FF" stroke-width="1.8"/>
-      <circle cx="168" cy="292" r="18" stroke="#B8D8F8" stroke-width="1.2"/>
-      <circle cx="448" cy="292" r="34" stroke="#F0F7FF" stroke-width="1.8"/>
-      <circle cx="448" cy="292" r="18" stroke="#B8D8F8" stroke-width="1.2"/>
-      <path d="M118 292 H218" stroke="#76A9DA" stroke-width="1" stroke-dasharray="10 4 2 4"/>
-      <path d="M398 292 H498" stroke="#76A9DA" stroke-width="1" stroke-dasharray="10 4 2 4"/>
-      <rect x="188" y="236" width="52" height="28" stroke="#F0F7FF" stroke-width="1.2"/>
-      <text x="214" y="254" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ДВС</text>
-      <rect x="252" y="236" width="36" height="22" stroke="#F0F7FF" stroke-width="1.2"/>
-      <text x="270" y="251" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ECU</text>
-      <rect x="300" y="238" width="28" height="20" stroke="#F0F7FF" stroke-width="1.2"/>
-      <text x="314" y="252" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">АКБ</text>
-      <rect x="392" y="236" width="46" height="24" stroke="#F0F7FF" stroke-width="1.2"/>
-      <text x="415" y="252" text-anchor="middle" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">БАК</text>
-      <path d="M214 250 H415" stroke="#5CE1E6" stroke-width="1.3" stroke-dasharray="5 4"/>
-      <path d="M292 124 V96" stroke="#F0F7FF" stroke-width="1.6"/>
-      <circle cx="292" cy="92" r="3.2" fill="#5CE1E6"/>
-      <path d="M276 100 A20 20 0 0 1 308 100" stroke="#38BDF8" stroke-width="1.3"/>
-      <path d="M266 104 A32 32 0 0 1 318 104" stroke="#5CE1E6" stroke-width="1.2"/>
-      <path d="M168 348 H448" stroke="#76A9DA" stroke-width="1"/>
-      <path d="M168 342 V354 M448 342 V354" stroke="#76A9DA" stroke-width="1"/>
-      <text x="308" y="366" text-anchor="middle" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">СКОРОСТЬ ${speed} км/ч</text>
-      <path d="M214 236 V86 H118" stroke="#76A9DA" stroke-width="1"/>
-      <path d="M118 86 H196" stroke="#F0F7FF" stroke-width="1.2"/>
-      <text x="120" y="78" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">ДВС ${coolant}°C</text>
-      <text x="120" y="98" fill="#76A9DA" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">${rpm} об/мин</text>
-      <path d="M314 238 V70 H248" stroke="#76A9DA" stroke-width="1"/>
-      <path d="M220 70 H292" stroke="#F0F7FF" stroke-width="1.2"/>
-      <text x="220" y="62" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">АКБ ${voltage} В</text>
-      <path d="M415 236 V318 H500" stroke="#76A9DA" stroke-width="1"/>
-      <path d="M500 318 H586" stroke="#F0F7FF" stroke-width="1.2"/>
-      <text x="502" y="310" fill="#F0F7FF" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">ТОПЛИВО ${fuel}%</text>
-      <path d="M292 92 C 390 48, 500 52, 612 118" stroke="#5CE1E6" stroke-width="1.5" stroke-dasharray="7 6">
-        <animate attributeName="stroke-dashoffset" from="0" to="-52" dur="1.4s" repeatCount="indefinite"/>
-      </path>
-      <text x="500" y="44" fill="#5CE1E6" font-family="JetBrains Mono, ui-monospace, monospace" font-size="10">MQTT / TLS</text>
-      <path d="M612 248 L636 118 L660 248" stroke="#F0F7FF" stroke-width="1.6"/>
-      <path d="M620 214 H652 M624 184 H648 M628 154 H644" stroke="#B8D8F8" stroke-width="1.2"/>
-      <path d="M636 118 V96" stroke="#F0F7FF" stroke-width="1.5"/>
-      <circle cx="636" cy="92" r="3" fill="#5CE1E6"/>
-      <path d="M612 248 H660" stroke="#F0F7FF" stroke-width="1.4"/>
-      <rect x="668" y="132" width="76" height="92" stroke="#5CE1E6" stroke-width="1.3" fill="rgba(7,28,52,0.76)"/>
-      <text x="706" y="150" text-anchor="middle" fill="#5CE1E6" font-family="JetBrains Mono, ui-monospace, monospace" font-size="9">ЦОД ТЕЛЕМЕТРИИ</text>
-      <text x="676" y="178" fill="#B8D8F8" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">${vehicle?.obdAvailable ? "OBD ONLINE" : "OBD OFF"}</text>
-      <text x="676" y="198" fill="#34D399" font-family="JetBrains Mono, ui-monospace, monospace" font-size="8">КАНАЛ LTE</text>
-    </svg>
-  </div>`;
-}
-
 let renderSeq = 0;
 
 async function render() {
@@ -414,8 +340,7 @@ const panels = {
       <div id="chart-map" class="map chart-map"></div>
       <p class="muted chart-map-note" id="chart-map-note"></p>
       <div class="chart-stats" id="chart-stats"></div>
-      <p class="muted" id="chart-note"></p>
-      ${selected ? cadSchematic(sample, latest.vehicle) : ""}`;
+      <p class="muted" id="chart-note"></p>`;
   },
   async alerts() {
     const id = orgId();
