@@ -72,6 +72,8 @@ class SignalbFlowTest {
             .andExpect(jsonPath("$.brand").value("УАЗ"))
             .andExpect(jsonPath("$.model").value("Патриот"))
             .andExpect(jsonPath("$.parameters").isArray)
+            .andExpect(jsonPath("$.uploadBatchSize").value(40))
+            .andExpect(jsonPath("$.uploadIntervalSeconds").value(300))
 
         mvc.perform(
             post("/api/device/telemetry").header("Authorization", "Bearer $token")
@@ -184,6 +186,23 @@ class SignalbFlowTest {
         mvc.perform(post("/api/super/codes").cookie(session))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").isString)
+
+        mvc.perform(get("/api/super/device-upload").cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.uploadBatchSize").value(40))
+            .andExpect(jsonPath("$.uploadIntervalSeconds").value(300))
+        mvc.perform(
+            put("/api/super/device-upload").cookie(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"uploadBatchSize":25,"uploadIntervalSeconds":120}"""),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.uploadBatchSize").value(25))
+            .andExpect(jsonPath("$.uploadIntervalSeconds").value(120))
+        mvc.perform(
+            put("/api/super/device-upload").cookie(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"uploadBatchSize":40,"uploadIntervalSeconds":300}"""),
+        ).andExpect(status().isOk)
     }
 
     private fun idOf(json: String): Long =

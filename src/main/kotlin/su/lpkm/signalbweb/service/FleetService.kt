@@ -31,6 +31,7 @@ class FleetService(
     private val samples: TelemetrySampleRepository,
     private val rules: AlertRuleRepository,
     private val alerts: AlertEventRepository,
+    private val upload: DeviceUploadService,
     @Lazy private val dashboards: DashboardService,
 ) {
     @Transactional(readOnly = true)
@@ -301,7 +302,7 @@ class FleetService(
 
     @Transactional(readOnly = true)
     fun vehicleDtoForDevice(admin: Administrator, vehicleId: Long): Map<String, Any?> =
-        vehicleDto(requireVehicle(admin, vehicleId))
+        vehicleDto(requireVehicle(admin, vehicleId)) + upload.snapshot()
 
     @Transactional(readOnly = true)
     fun vehicleByAutoLogin(admin: Administrator, autoLogin: String): Vehicle {
@@ -314,7 +315,7 @@ class FleetService(
 
     @Transactional(readOnly = true)
     fun vehicleDtoByAutoLogin(admin: Administrator, autoLogin: String): Map<String, Any?> =
-        vehicleDto(vehicleByAutoLogin(admin, autoLogin))
+        vehicleDto(vehicleByAutoLogin(admin, autoLogin)) + upload.snapshot()
 
     @Transactional(readOnly = true)
     fun vehicleDto(vehicle: Vehicle) = mapOf(

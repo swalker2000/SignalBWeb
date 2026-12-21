@@ -57,7 +57,8 @@
       { id: "administrators", title: "Администраторы", lede: "Все учётные записи кабинета. Можно править логин и имя или удалить запись." },
       { id: "organizations", title: "Организации", lede: "Организации, владельцы и состав администраторов." },
       { id: "vehicles", title: "Автомобили", lede: "Марка, госномер, autoLogin и числовой id." },
-      { id: "alerts", title: "Алерты", lede: "Последние сто срабатываний порогов." }
+      { id: "alerts", title: "Алерты", lede: "Последние сто срабатываний порогов." },
+      { id: "upload", title: "Передача", lede: "Телефон копит точки и отправляет пачку, когда набран размер или истек интервал." }
     ];
 
     function showError(text) {
@@ -267,6 +268,61 @@
       catalog.replaceChildren(views[current]);
     }
 
+    function renderUpload(body) {
+      const form = document.createElement("form");
+      form.className = "panel form";
+      form.style.maxWidth = "28rem";
+      form.innerHTML = `
+        <label>Размер пачки, точек
+          <input name="uploadBatchSize" type="number" min="1" max="200" required>
+        </label>
+        <label>Интервал неполной пачки, секунд
+          <input name="uploadIntervalSeconds" type="number" min="30" max="86400" required>
+        </label>
+        <p class="muted">По умолчанию 40 точек или 5 минут. Телефон забирает значения при запросе автомобиля и на экране их не показывает.</p>
+        <p><button type="submit">Сохранить</button></p>
+      `;
+      form.uploadBatchSize.value = body.uploadBatchSize ?? 40;
+      form.uploadIntervalSeconds.value = body.uploadIntervalSeconds ?? 300;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        showError("");
+        try {
+          const saved = await send("/api/super/device-upload", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              uploadBatchSize: Number(form.uploadBatchSize.value),
+              uploadIntervalSeconds: Number(form.uploadIntervalSeconds.value)
+            })
+          });
+          renderUpload(saved);
+        } catch (error) {
+          showError(error.message);
+        }
+      });
+      catalog.replaceChildren(form);
+    }
+
+    async function loadUpload() {
+      const response = await fetch("/api/super/device-upload");
+      if (response.status === 401) {
+        loginForm.hidden = false;
+        desk.hidden = true;
+        logout.hidden = true;
+        return;
+      }
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showError(body.error || "Не удалось открыть настройки передачи");
+        return;
+      }
+      loginForm.hidden = true;
+      desk.hidden = false;
+      logout.hidden = false;
+      renderUpload(body);
+    }
+
     async function loadCodes() {
       const response = await fetch("/api/super/codes");
       if (response.status === 401) {
@@ -316,6 +372,9 @@
       showError("");
       if (id === "codes") {
         await loadCodes();
+      } else if (id === "upload") {
+        catalog.replaceChildren();
+        await loadUpload();
       } else {
         catalog.replaceChildren();
         await loadOverview();

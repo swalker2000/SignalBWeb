@@ -17,6 +17,7 @@ import su.lpkm.signalbweb.domain.Metric
 import su.lpkm.signalbweb.security.SessionService
 import su.lpkm.signalbweb.security.SuperAdminService
 import su.lpkm.signalbweb.service.DashboardService
+import su.lpkm.signalbweb.service.DeviceUploadService
 import su.lpkm.signalbweb.service.DirectoryService
 import su.lpkm.signalbweb.service.FleetService
 import su.lpkm.signalbweb.service.TelemetryService
@@ -98,6 +99,7 @@ class AuthController(
 @RestController
 class SuperController(
     private val superAdmin: SuperAdminService,
+    private val upload: DeviceUploadService,
 ) {
     @PostMapping("/api/super/login")
     fun login(@RequestBody body: Map<String, String?>, response: HttpServletResponse): Map<String, Boolean> {
@@ -116,6 +118,13 @@ class SuperController(
 
     @GetMapping("/api/super/overview")
     fun overview() = superAdmin.overview()
+
+    @GetMapping("/api/super/device-upload")
+    fun deviceUpload() = upload.snapshot()
+
+    @PutMapping("/api/super/device-upload")
+    fun updateDeviceUpload(@RequestBody body: Map<String, Any?>) =
+        upload.update(body["uploadBatchSize"], body["uploadIntervalSeconds"])
 
     @PostMapping("/api/super/codes")
     fun create() = superAdmin.create()

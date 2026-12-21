@@ -116,6 +116,17 @@ class Vehicle(
 )
 
 @Entity
+@Table(name = "device_upload_settings")
+class DeviceUploadSettings(
+    @Id
+    var id: Long = 1,
+    @Column(name = "upload_batch_size", nullable = false)
+    var uploadBatchSize: Int = 40,
+    @Column(name = "upload_interval_seconds", nullable = false)
+    var uploadIntervalSeconds: Int = 300,
+)
+
+@Entity
 @Table(
     name = "telemetry_samples",
     indexes = [Index(name = "idx_telemetry_vehicle_time", columnList = "vehicle_id, recorded_at")],

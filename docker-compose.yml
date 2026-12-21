@@ -24,7 +24,7 @@ services:
         condition: service_started
     environment:
       SERVER_PORT: "6070"
-      SPRING_DATASOURCE_URL: jdbc:postgresql://signalb-db:5432/signalb
+      SPRING_DATASOURCE_URL: jdbc:postgresql://signalb-db:5432/signalb?reWriteBatchedInserts=true
       SPRING_DATASOURCE_USERNAME: signalb
       SPRING_DATASOURCE_PASSWORD: ${SIGNALB_DB_PASSWORD:-signalb}
       SIGNALB_SESSION_SECRET: ${SIGNALB_SESSION_SECRET:-dev-only-session-secret-change-me}

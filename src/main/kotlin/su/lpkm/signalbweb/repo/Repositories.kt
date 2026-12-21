@@ -9,6 +9,7 @@ import su.lpkm.signalbweb.domain.Administrator
 import su.lpkm.signalbweb.domain.AlertEvent
 import su.lpkm.signalbweb.domain.AlertRule
 import su.lpkm.signalbweb.domain.Dashboard
+import su.lpkm.signalbweb.domain.DeviceUploadSettings
 import su.lpkm.signalbweb.domain.Organization
 import su.lpkm.signalbweb.domain.RecoveryCode
 import su.lpkm.signalbweb.domain.RegistrationCode
@@ -46,6 +47,8 @@ interface VehicleRepository : JpaRepository<Vehicle, Long> {
     fun findByAutoLoginIgnoreCase(autoLogin: String): Vehicle?
     fun findByOrganizationIdAndPlateIgnoreCase(organizationId: Long, plate: String): Vehicle?
 }
+
+interface DeviceUploadSettingsRepository : JpaRepository<DeviceUploadSettings, Long>
 
 interface TelemetrySampleRepository : JpaRepository<TelemetrySample, Long> {
     fun findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(

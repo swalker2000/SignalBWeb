@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import su.lpkm.signalbweb.domain.Administrator
 import su.lpkm.signalbweb.domain.AlertEvent
+import su.lpkm.signalbweb.domain.AlertRule
 import su.lpkm.signalbweb.domain.Metric
 import su.lpkm.signalbweb.domain.TelemetrySample
 import su.lpkm.signalbweb.domain.Vehicle
@@ -34,55 +35,23 @@ class TelemetryService(
         vehicle.lastSeenAt = Instant.now()
         applyPosition(vehicle, doubleValue(body["latitude"]), doubleValue(body["longitude"]))
         val rawSamples = body["samples"] as? List<*> ?: emptyList<Any>()
-        var stored = 0
-        for (item in rawSamples) {
-            val row = item as? Map<*, *> ?: continue
-            val previous = samples.findFirstByVehicleIdOrderByRecordedAtDesc(vehicle.id)
-            val latitude = doubleValue(row["latitude"])
-            val longitude = doubleValue(row["longitude"])
-            val extras = linkedMapOf<String, Double>()
-            for ((rawKey, rawValue) in row) {
-                val key = rawKey?.toString() ?: continue
-                if (key in SAMPLE_META || Metric.byKey(key) != null) continue
-                if (VehicleCatalog.byKey(key) == null) continue
-                doubleValue(rawValue)?.let { extras[key] = it }
+        val parsed = rawSamples.mapNotNull { item -> parseSample(vehicle, item, obdAvailable) }
+        if (parsed.isNotEmpty()) {
+            var previous = samples.findFirstByVehicleIdOrderByRecordedAtDesc(vehicle.id)
+            val enabledRules = rules.findByVehicleIdAndEnabledTrue(vehicle.id)
+            samples.saveAll(parsed)
+            val events = mutableListOf<AlertEvent>()
+            for (sample in parsed) {
+                applyPosition(vehicle, sample.latitude, sample.longitude)
+                events += evaluate(vehicle, sample, previous, enabledRules)
+                previous = sample
             }
-            val sample = TelemetrySample(
-                vehicle = vehicle,
-                recordedAt = instantValue(row["recordedAt"]) ?: Instant.now(),
-                speed = doubleValue(row["speed"]),
-                rpm = doubleValue(row["rpm"]),
-                coolantTemp = doubleValue(row["coolantTemp"]),
-                intakeTemp = doubleValue(row["intakeTemp"]),
-                ambientTemp = doubleValue(row["ambientTemp"]),
-                oilTemp = doubleValue(row["oilTemp"]),
-                throttle = doubleValue(row["throttle"]),
-                pedal = doubleValue(row["pedal"]),
-                fuelLevel = doubleValue(row["fuelLevel"]),
-                engineLoad = doubleValue(row["engineLoad"]),
-                absLoad = doubleValue(row["absLoad"]),
-                map = doubleValue(row["map"]),
-                barometric = doubleValue(row["barometric"]),
-                maf = doubleValue(row["maf"]),
-                fuelRate = doubleValue(row["fuelRate"]),
-                timingAdvance = doubleValue(row["timingAdvance"]),
-                runtime = doubleValue(row["runtime"]),
-                voltage = doubleValue(row["voltage"]),
-                extraJson = writeExtra(extras),
-                latitude = latitude,
-                longitude = longitude,
-                obdAvailable = boolValue(row["obdAvailable"]) ?: obdAvailable,
-            )
-            applyPosition(vehicle, latitude, longitude)
-            samples.save(sample)
-            evaluate(vehicle, sample, previous)
-            stored += 1
-        }
-        if (rawSamples.isEmpty()) {
+            if (events.isNotEmpty()) alerts.saveAll(events)
+        } else if (rawSamples.isEmpty()) {
             evaluateStatus(vehicle, obdAvailable)
         }
         vehicles.save(vehicle)
-        return mapOf("ok" to true, "stored" to stored, "vehicleId" to vehicle.id)
+        return mapOf("ok" to true, "stored" to parsed.size, "vehicleId" to vehicle.id)
     }
 
     @Transactional
@@ -102,6 +71,43 @@ class TelemetryService(
         )
     }
 
+    private fun parseSample(vehicle: Vehicle, item: Any?, obdAvailable: Boolean): TelemetrySample? {
+        val row = item as? Map<*, *> ?: return null
+        val extras = linkedMapOf<String, Double>()
+        for ((rawKey, rawValue) in row) {
+            val key = rawKey?.toString() ?: continue
+            if (key in SAMPLE_META || Metric.byKey(key) != null) continue
+            if (VehicleCatalog.byKey(key) == null) continue
+            doubleValue(rawValue)?.let { extras[key] = it }
+        }
+        return TelemetrySample(
+            vehicle = vehicle,
+            recordedAt = instantValue(row["recordedAt"]) ?: Instant.now(),
+            speed = doubleValue(row["speed"]),
+            rpm = doubleValue(row["rpm"]),
+            coolantTemp = doubleValue(row["coolantTemp"]),
+            intakeTemp = doubleValue(row["intakeTemp"]),
+            ambientTemp = doubleValue(row["ambientTemp"]),
+            oilTemp = doubleValue(row["oilTemp"]),
+            throttle = doubleValue(row["throttle"]),
+            pedal = doubleValue(row["pedal"]),
+            fuelLevel = doubleValue(row["fuelLevel"]),
+            engineLoad = doubleValue(row["engineLoad"]),
+            absLoad = doubleValue(row["absLoad"]),
+            map = doubleValue(row["map"]),
+            barometric = doubleValue(row["barometric"]),
+            maf = doubleValue(row["maf"]),
+            fuelRate = doubleValue(row["fuelRate"]),
+            timingAdvance = doubleValue(row["timingAdvance"]),
+            runtime = doubleValue(row["runtime"]),
+            voltage = doubleValue(row["voltage"]),
+            extraJson = writeExtra(extras),
+            latitude = doubleValue(row["latitude"]),
+            longitude = doubleValue(row["longitude"]),
+            obdAvailable = boolValue(row["obdAvailable"]) ?: obdAvailable,
+        )
+    }
+
     private fun applyPosition(vehicle: Vehicle, latitude: Double?, longitude: Double?) {
         if (latitude == null || longitude == null) return
         if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
@@ -109,23 +115,28 @@ class TelemetryService(
         vehicle.lastLongitude = longitude
     }
 
-    private fun evaluate(vehicle: Vehicle, sample: TelemetrySample, previous: TelemetrySample?) {
-        for (rule in rules.findByVehicleIdAndEnabledTrue(vehicle.id)) {
+    private fun evaluate(
+        vehicle: Vehicle,
+        sample: TelemetrySample,
+        previous: TelemetrySample?,
+        enabledRules: List<AlertRule>,
+    ): List<AlertEvent> {
+        val events = mutableListOf<AlertEvent>()
+        for (rule in enabledRules) {
             val value = sample.valueOf(rule.metric) ?: continue
             if (value <= rule.threshold) continue
             val previousValue = previous?.valueOf(rule.metric)
             if (previousValue != null && previousValue > rule.threshold) continue
-            alerts.save(
-                AlertEvent(
-                    vehicle = vehicle,
-                    rule = rule,
-                    metric = rule.metric,
-                    measuredValue = value,
-                    threshold = rule.threshold,
-                    happenedAt = sample.recordedAt,
-                ),
+            events += AlertEvent(
+                vehicle = vehicle,
+                rule = rule,
+                metric = rule.metric,
+                measuredValue = value,
+                threshold = rule.threshold,
+                happenedAt = sample.recordedAt,
             )
         }
+        return events
     }
 
     private fun evaluateStatus(vehicle: Vehicle, obdAvailable: Boolean) {
