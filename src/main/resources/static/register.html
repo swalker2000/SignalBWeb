@@ -18,7 +18,7 @@
       <span>SIGNALB</span>
     </a>
     <h1>Регистрация администратора</h1>
-    <p class="muted">Код выдаёт Telegram-бот командой /start или суперадмин. После регистрации он сгорает. Логин должен быть уникальным.</p>
+    <p class="muted" id="bot-hint">Код выдаёт Telegram-бот командой /start или суперадмин. После регистрации он сгорает. Логин должен быть уникальным.</p>
     <div id="error"></div>
     <label>Код регистрации
       <input name="code" autocomplete="one-time-code" autofocus required>
@@ -40,6 +40,17 @@
   </form>
   <script>
     const errorBox = document.getElementById("error");
+    fetch("/api/public/config").then(r => r.json()).then(cfg => {
+      const name = String(cfg.telegramBot || "").trim().replace(/^@/, "");
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(name)) return;
+      const hint = document.getElementById("bot-hint");
+      const link = document.createElement("a");
+      link.href = "https://t.me/" + name;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "@" + name;
+      hint.replaceChildren("Код выдаёт бот ", link, " командой /start или суперадмин. После регистрации он сгорает. Логин должен быть уникальным.");
+    }).catch(() => {});
     document.getElementById("form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const data = new FormData(event.target);

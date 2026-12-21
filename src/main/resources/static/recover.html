@@ -18,7 +18,7 @@
       <span>SIGNALB</span>
     </a>
     <h1>Восстановление пароля</h1>
-    <p class="muted">Повторная команда /start в Telegram присылает одноразовый код. Он живёт 30 минут.</p>
+    <p class="muted" id="bot-hint">Повторная команда /start в Telegram присылает одноразовый код. Он живёт 30 минут.</p>
     <div id="error"></div>
     <label>Код восстановления
       <input name="code" autocomplete="one-time-code" autofocus required>
@@ -34,6 +34,17 @@
   </form>
   <script>
     const errorBox = document.getElementById("error");
+    fetch("/api/public/config").then(r => r.json()).then(cfg => {
+      const name = String(cfg.telegramBot || "").trim().replace(/^@/, "");
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(name)) return;
+      const hint = document.getElementById("bot-hint");
+      const link = document.createElement("a");
+      link.href = "https://t.me/" + name;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "@" + name;
+      hint.replaceChildren("Повторная команда /start боту ", link, " присылает одноразовый код. Он живёт 30 минут.");
+    }).catch(() => {});
     document.getElementById("form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const data = new FormData(event.target);

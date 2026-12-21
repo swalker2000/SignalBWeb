@@ -29,6 +29,14 @@ class SignalbFlowTest {
         assertTrue(page.contains("Машина в рейсе"))
         assertTrue(page.contains("Администратору"))
         assertTrue(page.contains("Пикап") || page.contains("пикап") || page.contains("hero.png"))
+        mvc.perform(get("/api/public/config"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.telegramBot").value("signalb_monitor_bot"))
+        val register = String(
+            mvc.perform(get("/register.html")).andExpect(status().isOk).andReturn().response.contentAsByteArray,
+            Charsets.UTF_8,
+        )
+        assertTrue(register.contains("bot-hint"))
 
         val login = mvc.perform(
             post("/api/auth/login")

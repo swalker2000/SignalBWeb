@@ -32,7 +32,7 @@ class PublicController(
         "name" to "SignalB",
         "publicUrl" to properties.publicUrl,
         "devLogin" to properties.devLogin,
-        "telegramBot" to telegram.botUsername,
+        "telegramBot" to telegram.botUsername.trim().removePrefix("@"),
         "metrics" to Metric.entries.map { mapOf("key" to it.key, "title" to it.title, "unit" to it.unit) },
         "catalog" to su.lpkm.signalbweb.domain.VehicleCatalog.makesDto(),
     )
