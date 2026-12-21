@@ -9,7 +9,7 @@ enum class Metric(
     RPM("rpm", "Обороты", "об/мин"),
     COOLANT_TEMP("coolantTemp", "Температура ОЖ", "°C"),
     INTAKE_TEMP("intakeTemp", "Температура впуска", "°C"),
-    AMBIENT_TEMP("ambientTemp", "Температура воздуха вокруг турбины", "°C"),
+    AMBIENT_TEMP("ambientTemp", "Температура окружающего воздуха", "°C"),
     OIL_TEMP("oilTemp", "Температура масла", "°C"),
     THROTTLE("throttle", "Дроссель", "%"),
     PEDAL("pedal", "Педаль газа", "%"),

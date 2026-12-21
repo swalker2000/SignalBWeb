@@ -63,7 +63,7 @@ object VehicleCatalog {
         p("referenceTorque", "Опорный момент", "Н·м", ParamGroup.ENGINE, "0163", "A*256+B", minBytes = 2, trains = combustion),
         p("coolantTemp", "Температура ОЖ", "°C", ParamGroup.TEMPERATURE, "0105", "A-40", trains = combustion, column = true),
         p("intakeTemp", "Температура впуска", "°C", ParamGroup.TEMPERATURE, "010F", "A-40", trains = combustion, column = true),
-        p("ambientTemp", "Температура воздуха вокруг турбины", "°C", ParamGroup.TEMPERATURE, "0146", "A-40", column = true),
+        p("ambientTemp", "Температура окружающего воздуха", "°C", ParamGroup.TEMPERATURE, "0146", "A-40", column = true),
         p("oilTemp", "Температура масла", "°C", ParamGroup.TEMPERATURE, "015C", "A-40", trains = combustion, column = true),
         p("catalystTemp", "Температура катализатора", "°C", ParamGroup.TEMPERATURE, "013C", "(A*256+B)/10-40", minBytes = 2, trains = combustion),
         p("map", "Давление во впуске", "кПа", ParamGroup.PRESSURE, "010B", "A", trains = combustion, column = true),
