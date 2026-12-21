@@ -183,9 +183,31 @@ class SignalbFlowTest {
                 .content("""{"login":"super","password":"super-pass"}"""),
         ).andExpect(status().isOk).andReturn().response.getCookie("signalb_super")
             ?: error("нет cookie суперадмина")
-        mvc.perform(post("/api/super/codes").cookie(session))
+        val unused = mvc.perform(post("/api/super/codes").cookie(session))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").isString)
+            .andReturn().response.contentAsString
+        val used = mvc.perform(post("/api/super/codes").cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.code").isString)
+            .andReturn().response.contentAsString
+        val usedCode = Regex(""""code"\s*:\s*"([^"]+)"""").find(used)?.groupValues?.get(1)
+            ?: error("нет использованного кода")
+        mvc.perform(
+            post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"code":"$usedCode","name":"Иван","login":"ivan-super","password":"password1","passwordAgain":"password1"}"""),
+        ).andExpect(status().isOk)
+        mvc.perform(delete("/api/super/codes/unused").cookie(session))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.deleted").value(1))
+        val leftover = mvc.perform(get("/api/super/codes").cookie(session))
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        assertTrue(leftover.contains(usedCode))
+        val unusedCode = Regex(""""code"\s*:\s*"([^"]+)"""").find(unused)?.groupValues?.get(1)
+            ?: error("нет неиспользуемого кода")
+        assertTrue(!leftover.contains(unusedCode))
 
         mvc.perform(get("/api/super/device-upload").cookie(session))
             .andExpect(status().isOk)

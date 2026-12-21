@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/app.css?v=admin1">
 </head>
 <body>
   <div class="wrap">
@@ -51,6 +51,7 @@
     const lede = document.getElementById("lede");
     let overview = null;
     let current = "codes";
+    const searches = {};
 
     const tabs = [
       { id: "codes", title: "Коды", lede: "Код хранится в базе, срока действия нет. После регистрации он сгорает." },
@@ -76,7 +77,52 @@
       return values && values.length ? values.join(", ") : "—";
     }
 
-    function table(headers, rows) {
+    function applyTableSearch(block) {
+      const input = block.querySelector("[data-table-search]");
+      const body = block.querySelector("tbody");
+      if (!input || !body) return;
+      const query = input.value.trim().toLowerCase();
+      searches[block.dataset.searchKey] = input.value;
+      const dataRows = [...body.rows].filter((row) => !row.dataset.empty && !row.dataset.searchEmpty);
+      let visible = 0;
+      for (const row of dataRows) {
+        const match = !query || row.textContent.toLowerCase().includes(query);
+        row.hidden = !match;
+        if (match) visible += 1;
+      }
+      let empty = body.querySelector("[data-search-empty]");
+      if (dataRows.length && query && visible === 0) {
+        if (!empty) {
+          empty = document.createElement("tr");
+          empty.dataset.searchEmpty = "1";
+          const cell = document.createElement("td");
+          cell.colSpan = block.querySelectorAll("th").length;
+          cell.textContent = "Ничего не найдено";
+          empty.append(cell);
+          body.append(empty);
+        }
+        empty.hidden = false;
+      } else if (empty) {
+        empty.remove();
+      }
+    }
+
+    function table(headers, rows, searchKey) {
+      const key = searchKey || current;
+      const block = document.createElement("div");
+      block.className = "table-block";
+      block.dataset.searchKey = key;
+      const searchLabel = document.createElement("label");
+      searchLabel.className = "table-search";
+      searchLabel.append("Поиск");
+      const search = document.createElement("input");
+      search.type = "search";
+      search.dataset.tableSearch = "1";
+      search.placeholder = "Поиск по таблице";
+      search.autocomplete = "off";
+      search.value = searches[key] || "";
+      search.addEventListener("input", () => applyTableSearch(block));
+      searchLabel.append(search);
       const panel = document.createElement("div");
       panel.className = "panel scroll";
       const table = document.createElement("table");
@@ -91,6 +137,7 @@
       const body = document.createElement("tbody");
       if (rows.length === 0) {
         const tr = document.createElement("tr");
+        tr.dataset.empty = "1";
         const td = document.createElement("td");
         td.colSpan = headers.length;
         td.textContent = "Пока нет";
@@ -109,7 +156,9 @@
       }
       table.append(thead, body);
       panel.append(table);
-      return panel;
+      block.append(searchLabel, panel);
+      applyTableSearch(block);
+      return block;
     }
 
     function actions(onEdit, onDelete) {
@@ -155,15 +204,22 @@
         }
         return [code.code, stamp(code.createdAt), state, cell];
       });
-      const panel = table(["Код", "Создан", "Состояние", ""], rows);
-      const create = document.createElement("p");
+      const panel = table(["Код", "Создан", "Состояние", ""], rows, "codes");
+      const toolbar = document.createElement("div");
+      toolbar.className = "toolbar-actions";
       const button = document.createElement("button");
       button.type = "button";
       button.id = "create";
       button.textContent = "Новый код";
       button.addEventListener("click", createCode);
-      create.append(button);
-      catalog.replaceChildren(create, panel);
+      const unused = document.createElement("button");
+      unused.type = "button";
+      unused.className = "danger";
+      unused.id = "revoke-unused";
+      unused.textContent = "Удалить неиспользуемые коды";
+      unused.addEventListener("click", revokeUnused);
+      toolbar.append(button, unused);
+      catalog.replaceChildren(toolbar, panel);
     }
 
     function renderOverview() {
@@ -402,6 +458,18 @@
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         showError(body.error || "Не удалось удалить код");
+        return;
+      }
+      loadCodes();
+    }
+
+    async function revokeUnused() {
+      if (!confirm("Удалить все неиспользуемые коды?")) return;
+      showError("");
+      const response = await fetch("/api/super/codes/unused", { method: "DELETE" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showError(body.error || "Не удалось удалить неиспользуемые коды");
         return;
       }
       loadCodes();

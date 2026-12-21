@@ -129,6 +129,11 @@ class SuperController(
     @PostMapping("/api/super/codes")
     fun create() = superAdmin.create()
 
+    @DeleteMapping("/api/super/codes/unused")
+    fun revokeUnused(): Map<String, Any?> {
+        return mapOf("ok" to true, "deleted" to superAdmin.revokeUnused())
+    }
+
     @DeleteMapping("/api/super/codes/{id}")
     fun revoke(@PathVariable id: Long): Map<String, Boolean> {
         superAdmin.revoke(id)

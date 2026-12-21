@@ -27,6 +27,7 @@ interface AdministratorRepository : JpaRepository<Administrator, Long> {
 interface RegistrationCodeRepository : JpaRepository<RegistrationCode, Long> {
     fun findByCode(code: String): RegistrationCode?
     fun findAllByOrderByCreatedAtDesc(): List<RegistrationCode>
+    fun findAllByUsedFalse(): List<RegistrationCode>
     fun findFirstByTelegramIdAndUsedFalseOrderByCreatedAtDesc(telegramId: Long): RegistrationCode?
 }
 

@@ -91,7 +91,7 @@ panels.dashboards = async function dashboardsPanel() {
     return `<h1>Дашборды</h1>
       <p class="muted">Дашборды принадлежат организации и доступны всем её членам. Название внутри организации уникально.</p>
       <p><button type="button" id="create-dashboard"${id ? "" : " disabled"}>Создать дашборд</button></p>
-      ${table(["Название", "Блоки", ""], rows)}`;
+      ${table(["Название", "Блоки", ""], rows, "dashboards")}`;
   }
   const period = dashboardPeriod();
   const widgets = state.dashBoard.widgets || [];

@@ -140,6 +140,13 @@ class SuperAdminService(
     }
 
     @Transactional
+    fun revokeUnused(): Int {
+        val unused = codes.findAllByUsedFalse()
+        codes.deleteAll(unused)
+        return unused.size
+    }
+
+    @Transactional
     fun updateAdministrator(id: Long, displayName: String, login: String): Map<String, Any?> {
         val admin = administrators.findById(id).orElseThrow { ApiException(404, "Администратор не найден") }
         if (displayName.isNotBlank()) admin.displayName = displayName.trim()

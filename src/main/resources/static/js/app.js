@@ -1,4 +1,4 @@
-const state = { panel: "orgs", orgId: null, me: null, orgs: [], lists: {}, metrics: [], catalog: [], dashId: null, dashBoard: null, dashMaps: [], dashCharts: [], dashTracks: {} };
+const state = { panel: "orgs", orgId: null, me: null, orgs: [], lists: {}, metrics: [], catalog: [], dashId: null, dashBoard: null, dashMaps: [], dashCharts: [], dashTracks: {}, tableSearch: {} };
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -69,10 +69,55 @@ async function loadOrgs() {
   state.orgId = orgId() || null;
 }
 
-function table(headers, rows) {
-  return `<table><thead><tr>${headers.map((item) => `<th>${item}</th>`).join("")}</tr></thead><tbody>
-    ${rows.join("") || `<tr><td colspan="${headers.length}" class="muted">Пока пусто</td></tr>`}
-  </tbody></table>`;
+function table(headers, rows, searchKey) {
+  const key = searchKey || headers.join("|");
+  const query = state.tableSearch[key] || "";
+  return `<div class="table-block" data-search-key="${esc(key)}">
+    <label class="table-search">Поиск
+      <input type="search" data-table-search placeholder="Поиск по таблице" value="${esc(query)}" autocomplete="off">
+    </label>
+    <div class="scroll"><table><thead><tr>${headers.map((item) => `<th>${item}</th>`).join("")}</tr></thead><tbody>
+      ${rows.join("") || `<tr data-empty="1"><td colspan="${headers.length}" class="muted">Пока пусто</td></tr>`}
+    </tbody></table></div>
+  </div>`;
+}
+
+function applyTableSearch(block) {
+  const input = block.querySelector("[data-table-search]");
+  const table = block.querySelector("table");
+  if (!input || !table) return;
+  const query = input.value.trim().toLowerCase();
+  const key = block.dataset.searchKey;
+  if (key) state.tableSearch[key] = input.value;
+  const body = table.tBodies[0];
+  const dataRows = [...body.rows].filter((row) => !row.dataset.empty && !row.dataset.searchEmpty);
+  let visible = 0;
+  for (const row of dataRows) {
+    const match = !query || row.textContent.toLowerCase().includes(query);
+    row.hidden = !match;
+    if (match) visible += 1;
+  }
+  let empty = body.querySelector("[data-search-empty]");
+  if (dataRows.length && query && visible === 0) {
+    if (!empty) {
+      empty = document.createElement("tr");
+      empty.dataset.searchEmpty = "1";
+      empty.innerHTML = `<td colspan="${table.tHead.rows[0].cells.length}" class="muted">Ничего не найдено</td>`;
+      body.append(empty);
+    }
+    empty.hidden = false;
+  } else if (empty) {
+    empty.remove();
+  }
+}
+
+function bindTableSearch(root) {
+  if (!root) return;
+  root.querySelectorAll(".table-block").forEach((block) => {
+    applyTableSearch(block);
+    const input = block.querySelector("[data-table-search]");
+    if (input) input.addEventListener("input", () => applyTableSearch(block));
+  });
 }
 
 function rowActions(kind, id, extra = "") {
@@ -204,6 +249,7 @@ async function render() {
     const html = await panels[state.panel]();
     if (seq !== renderSeq) return;
     view.innerHTML = html;
+    bindTableSearch(view);
     if (state.panel === "vehicles") bindVehicleForm(document.getElementById("create-vehicle"));
     if (state.panel === "charts") await drawChart();
     if (state.panel === "map") drawMap();
@@ -228,7 +274,7 @@ const panels = {
         <label>Название<input name="name" required></label>
         <label>&nbsp;<button type="submit">Создать</button></label>
       </form>
-      ${table(["Название", "Владелец", "Администраторы", ""], rows)}`;
+      ${table(["Название", "Владелец", "Администраторы", ""], rows, "orgs")}`;
   },
   async vehicles() {
     const id = orgId();
@@ -250,7 +296,7 @@ const panels = {
         ${vehicleForm()}
         <label>&nbsp;<button type="submit">Добавить автомобиль</button></label>
       </form>
-      ${table(["id", "Марка и модель", "Госномер", "autoLogin", "Связь", ""], rows)}`;
+      ${table(["id", "Марка и модель", "Госномер", "autoLogin", "Связь", ""], rows, "vehicles")}`;
   },
   async map() {
     const id = orgId();
@@ -292,7 +338,7 @@ const panels = {
       <p><button type="button" class="ghost" id="map-refresh">Обновить</button></p>
       <div id="map" class="map"></div>
       <p class="muted" id="map-note">${trackNote}</p>
-      ${table(["Госномер", "Марка", "Связь", "Координаты", "Последний сигнал", ""], rows)}`;
+      ${table(["Госномер", "Марка", "Связь", "Координаты", "Последний сигнал", ""], rows, "map")}`;
   },
   async charts() {
     const id = orgId();
@@ -369,9 +415,9 @@ const panels = {
         <label>По<input name="to" type="datetime-local" value="${esc(to)}"></label>
         <button type="submit">Показать</button>
       </form>
-      ${table(["id", "Госномер", "Марка", "Срабатываний", "Показания", "Последний"], cars)}
+      ${table(["id", "Госномер", "Марка", "Срабатываний", "Показания", "Последний"], cars, "alerts-cars")}
       <h2>Журнал</h2>
-      ${table(["Время", "Госномер", "Показание", "Значение", "Порог"], events)}`;
+      ${table(["Время", "Госномер", "Показание", "Значение", "Порог"], events, "alerts-events")}`;
   },
 };
 
@@ -1000,6 +1046,7 @@ function openDialog(title, body, onSave) {
   const dialog = document.getElementById("dialog");
   document.getElementById("dialog-title").textContent = title;
   document.getElementById("dialog-body").innerHTML = body;
+  bindTableSearch(document.getElementById("dialog-body"));
   document.getElementById("dialog-error").hidden = true;
   dialog.hidden = false;
   document.getElementById("dialog-form").onsubmit = async (event) => {
@@ -1162,7 +1209,7 @@ document.getElementById("view").addEventListener("click", async (event) => {
         <label>Показание<select name="metric">${metricOptions("speed", vehicle?.metrics || state.metrics)}</select></label>
         <label>Порог<input name="threshold" type="number" step="0.1" required></label>
         <label class="check"><input name="enabled" type="checkbox" checked> Включён</label>
-        <div class="scroll">${table(["Показание", "Порог", "Состояние", ""], [rows || `<tr><td colspan="4" class="muted">Пока пусто</td></tr>`])}</div>
+        ${table(["Показание", "Порог", "Состояние", ""], [rows || `<tr data-empty="1"><td colspan="4" class="muted">Пока пусто</td></tr>`], "rules")}
       `, async (form) => {
         await api("/api/vehicles/" + vehicleId + "/rules", {
           method: "POST",
