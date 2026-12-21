@@ -14,6 +14,23 @@ function dashboardPeriod() {
   };
 }
 
+function dashboardPdfPeriod() {
+  const period = dashboardPeriod();
+  const stamp = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ru-RU");
+  };
+  return `${stamp(period.from)} — ${stamp(period.to)}`;
+}
+
+function dashboardPdfNote(text) {
+  return String(text || "").replace(/\s*Наведите курсор на график или карту\.?/g, "").trim();
+}
+
+function waitForPaint() {
+  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
 function dashboardVehicleOptions(vehicles, selected) {
   return vehicles.map((vehicle) =>
     `<option value="${vehicle.id}"${String(vehicle.id) === String(selected) ? " selected" : ""}>${esc(vehicle.plate)} · ${esc(vehicleTitle(vehicle) || vehicle.brand)}</option>`).join("");
@@ -103,6 +120,11 @@ panels.dashboards = async function dashboardsPanel() {
     </section>`;
   }).join("");
   return `<div id="dashboard-board">
+      <div class="dash-pdf-header">
+        <p class="kicker">Дашборд телеметрии · превью</p>
+        <h1>${esc(state.dashBoard.name)}</h1>
+        <p class="muted">Период: ${esc(dashboardPdfPeriod())}</p>
+      </div>
       <div class="dash-head">
         <div>
           <p class="muted"><button type="button" class="ghost" id="dash-back">К списку</button></p>
@@ -146,6 +168,8 @@ async function drawDashboard() {
     const chart = prepareChart(canvas, data, data.points || [], widget.xAxis === "distance" ? "dist" : "time", track);
     chart.widget = widget;
     chart.track = track;
+    chart.data = data;
+    chart.rawPoints = data.points || [];
     paintChart(chart, -1);
     bindDashboardChartHover(chart, "dash-tip-" + widget.id);
     state.dashCharts.push(chart);
@@ -338,36 +362,244 @@ function openAddMap() {
   });
 }
 
+function fillDashboardPdfPage(pdf, pageWidth, pageHeight) {
+  pdf.setFillColor(12, 49, 86);
+  pdf.rect(0, 0, pageWidth, pageHeight, "F");
+}
+
+function relayoutDashboardCharts(cssHeight) {
+  state.dashCharts = (state.dashCharts || []).map((chart) => {
+    if (!chart?.canvas || !chart.widget) return chart;
+    const next = prepareChart(
+      chart.canvas,
+      chart.data || { metric: chart.metric, from: chart.xMin, to: chart.xMin + chart.xSpan, off: chart.off || [] },
+      chart.rawPoints || chart.points || [],
+      chart.xMode,
+      chart.track || [],
+      cssHeight,
+    );
+    next.widget = chart.widget;
+    next.track = chart.track;
+    next.data = chart.data;
+    next.rawPoints = chart.rawPoints;
+    paintChart(next, -1);
+    bindDashboardChartHover(next, "dash-tip-" + chart.widget.id);
+    return next;
+  });
+}
+
+function waitForImages(root, timeout = 4000) {
+  const images = [...(root?.querySelectorAll("img") || [])];
+  return Promise.all(images.map((img) => {
+    if (img.complete && img.naturalWidth) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => resolve();
+      img.addEventListener("load", done, { once: true });
+      img.addEventListener("error", done, { once: true });
+      setTimeout(done, timeout);
+    });
+  }));
+}
+
+async function bakeDashboardMapTiles(root) {
+  const tiles = [...(root?.querySelectorAll(".leaflet-tile") || [])];
+  const restores = [];
+  const filter = "grayscale(1) invert(1) sepia(1) hue-rotate(175deg) saturate(4.2) brightness(0.58) contrast(1.15)";
+  for (const img of tiles) {
+    if (!img.complete || !img.naturalWidth) continue;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.filter = filter;
+      ctx.drawImage(img, 0, 0);
+      restores.push({ img, src: img.getAttribute("src"), filter: img.style.filter });
+      img.style.filter = "none";
+      img.src = canvas.toDataURL("image/png");
+    } catch (error) {
+      // Cross-origin tiles stay as-is if the canvas cannot read them.
+    }
+  }
+  await waitForImages(root);
+  return () => {
+    restores.forEach((item) => {
+      item.img.style.filter = item.filter;
+      if (item.src != null) item.img.src = item.src;
+    });
+  };
+}
+
+async function captureDashboardNode(node) {
+  return html2canvas(node, {
+    backgroundColor: "#0C3156",
+    scale: 2,
+    useCORS: true,
+    logging: false,
+    scrollX: 0,
+    scrollY: -window.scrollY,
+  });
+}
+
+function pdfImageSize(canvas, maxWidth, maxHeight) {
+  let width = maxWidth;
+  let height = (canvas.height * width) / canvas.width;
+  if (height > maxHeight) {
+    height = maxHeight;
+    width = (canvas.width * height) / canvas.height;
+  }
+  return { width, height };
+}
+
+function drawPdfCanvas(pdf, canvas, x, y, width, height) {
+  pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", x, y, width, height);
+}
+
+function dashboardPreviewColumns(count) {
+  if (count <= 1) return 1;
+  if (count <= 8) return 2;
+  if (count <= 15) return 3;
+  return 4;
+}
+
+function drawDashboardPdfPreview(pdf, headerCanvas, chartCanvases, pageWidth, pageHeight, margin) {
+  fillDashboardPdfPage(pdf, pageWidth, pageHeight);
+  const usableWidth = pageWidth - margin * 2;
+  let y = margin;
+  if (headerCanvas) {
+    const header = pdfImageSize(headerCanvas, usableWidth, 88);
+    drawPdfCanvas(pdf, headerCanvas, margin + (usableWidth - header.width) / 2, y, header.width, header.height);
+    y += header.height + 10;
+  }
+  const count = chartCanvases.length;
+  if (!count) return;
+  const cols = dashboardPreviewColumns(count);
+  const rows = Math.ceil(count / cols);
+    const gap = 7;
+  const gridHeight = pageHeight - margin - y;
+  const cellWidth = (usableWidth - gap * (cols - 1)) / cols;
+  const cellHeight = (gridHeight - gap * (rows - 1)) / rows;
+  chartCanvases.forEach((canvas, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const size = pdfImageSize(canvas, cellWidth, cellHeight);
+    const x = margin + col * (cellWidth + gap) + (cellWidth - size.width) / 2;
+    const top = y + row * (cellHeight + gap) + (cellHeight - size.height) / 2;
+    drawPdfCanvas(pdf, canvas, x, top, size.width, size.height);
+  });
+}
+
+async function captureDashboardBlocks(blocks) {
+  const canvases = [];
+  for (const block of blocks) {
+    block.scrollIntoView({ block: "center" });
+    await waitForPaint();
+    canvases.push(await captureDashboardNode(block));
+  }
+  return canvases;
+}
+
 async function downloadDashboardPdf() {
   const board = document.getElementById("dashboard-board");
   if (!board) return;
   if (typeof html2canvas !== "function" || !window.jspdf?.jsPDF) {
     throw new Error("Не удалось подготовить PDF");
   }
-  const canvas = await html2canvas(board, {
-    backgroundColor: "#0C3156",
-    scale: 2,
-    useCORS: true,
-    logging: false,
-  });
-  const image = canvas.toDataURL("image/jpeg", 0.92);
-  const pdf = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const pageHeight = pdf.internal.pageSize.getHeight();
-  const margin = 24;
-  const usableWidth = pageWidth - margin * 2;
-  const usableHeight = pageHeight - margin * 2;
-  const imgHeight = (canvas.height * usableWidth) / canvas.width;
-  let offset = 0;
-  let page = 0;
-  while (offset < imgHeight) {
-    if (page) pdf.addPage();
-    pdf.addImage(image, "JPEG", margin, margin - offset, usableWidth, imgHeight);
-    offset += usableHeight;
-    page += 1;
+  const button = document.getElementById("dash-pdf");
+  const previousLabel = button?.textContent;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Готовлю PDF";
   }
-  const name = (state.dashBoard?.name || "dashboard").replace(/[\\/:*?"<>|]+/g, "_");
-  pdf.save(`${name}.pdf`);
+  const notes = [...board.querySelectorAll(".dash-widget .muted")].map((node) => ({
+    node,
+    text: node.textContent,
+  }));
+  notes.forEach((item) => {
+    item.node.textContent = dashboardPdfNote(item.text);
+  });
+  board.classList.add("dash-pdf-export");
+  let restoreTiles = () => {};
+  try {
+    await waitForPaint();
+    relayoutDashboardCharts(220);
+    (state.dashMaps || []).forEach((item) => item.map?.invalidateSize());
+    await waitForPaint();
+    const pdf = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 26;
+    const gap = 12;
+    const usableWidth = pageWidth - margin * 2;
+    const usableHeight = pageHeight - margin * 2;
+    const headerNode = board.querySelector(".dash-pdf-header");
+    const widgets = [...board.querySelectorAll(".dash-widget")];
+    const chartWidgets = widgets.filter((widget) => widget.querySelector("canvas.chart"));
+    if (!headerNode && !widgets.length) throw new Error("Нечего сохранять в PDF");
+
+    let pageOpen = false;
+    if (chartWidgets.length) {
+      board.classList.add("dash-pdf-preview");
+      relayoutDashboardCharts(280);
+      await waitForPaint();
+      const headerCanvas = headerNode ? (await captureDashboardBlocks([headerNode]))[0] : null;
+      const chartCanvases = await captureDashboardBlocks(chartWidgets);
+      drawDashboardPdfPreview(pdf, headerCanvas, chartCanvases, pageWidth, pageHeight, margin);
+      pageOpen = true;
+      board.classList.remove("dash-pdf-preview");
+    }
+
+    relayoutDashboardCharts(220);
+    await waitForPaint();
+    (state.dashMaps || []).forEach((item) => item.map?.invalidateSize());
+    await waitForPaint();
+    await waitForImages(board);
+    restoreTiles = await bakeDashboardMapTiles(board);
+
+    let y = margin;
+    const openPage = () => {
+      if (pageOpen) pdf.addPage();
+      fillDashboardPdfPage(pdf, pageWidth, pageHeight);
+      y = margin;
+      pageOpen = true;
+    };
+    if (!pageOpen) openPage();
+    else {
+      pdf.addPage();
+      fillDashboardPdfPage(pdf, pageWidth, pageHeight);
+      y = margin;
+    }
+    const detailBlocks = pageOpen && chartWidgets.length
+      ? widgets
+      : [headerNode, ...widgets].filter(Boolean);
+    if (!detailBlocks.length) throw new Error("Нечего сохранять в PDF");
+    for (const block of detailBlocks) {
+      block.scrollIntoView({ block: "center" });
+      await waitForPaint();
+      const canvas = await captureDashboardNode(block);
+      const size = pdfImageSize(canvas, usableWidth, usableHeight);
+      if (y > margin && y + size.height > pageHeight - margin) openPage();
+      const x = margin + (usableWidth - size.width) / 2;
+      drawPdfCanvas(pdf, canvas, x, y, size.width, size.height);
+      y += size.height + gap;
+    }
+    const name = (state.dashBoard?.name || "dashboard").replace(/[\\/:*?"<>|]+/g, "_");
+    pdf.save(`${name}.pdf`);
+  } finally {
+    restoreTiles();
+    board.classList.remove("dash-pdf-preview");
+    board.classList.remove("dash-pdf-export");
+    relayoutDashboardCharts(360);
+    (state.dashMaps || []).forEach((item) => item.map?.invalidateSize());
+    notes.forEach((item) => {
+      item.node.textContent = item.text;
+    });
+    if (button) {
+      button.disabled = false;
+      button.textContent = previousLabel || "Скачать в PDF";
+    }
+    window.scrollTo(0, 0);
+  }
 }
 
 document.getElementById("view").addEventListener("submit", async (event) => {

@@ -587,6 +587,31 @@ code, .mono, .plate {
 .chart + .chart-wrap, .chart-wrap + .chart-wrap { margin-top: 0.75rem; }
 .map.chart-map { height: min(42vh, 380px); margin-top: 0.8rem; }
 .chart-map-note { margin: 0.4rem 0 0; }
+.dash-pdf-header { display: none; }
+.dash-pdf-export {
+  width: 1180px;
+  max-width: none;
+}
+.dash-pdf-export .dash-pdf-header {
+  display: block;
+  margin: 0 0 0.55rem;
+  padding: 0.1rem 0 0.2rem;
+}
+.dash-pdf-export .dash-pdf-header h1 { margin: 0.15rem 0 0.35rem; }
+.dash-pdf-export .dash-head,
+.dash-pdf-export #dash-period,
+.dash-pdf-export .dash-add,
+.dash-pdf-export [data-remove-widget],
+.dash-pdf-export .chart-tip,
+.dash-pdf-export .leaflet-control-container {
+  display: none !important;
+}
+.dash-pdf-export .dash-widget { padding: 0.7rem 0.85rem 0.75rem; }
+.dash-pdf-export .chart { height: 220px; }
+.dash-pdf-export .map.chart-map { height: 300px; }
+.dash-pdf-preview .dash-widget { padding: 0.4rem 0.55rem 0.45rem; }
+.dash-pdf-preview .dash-widget .muted { display: none !important; }
+.dash-pdf-preview .chart { height: 280px; }
 .dash-head {
   display: flex;
   flex-wrap: wrap;

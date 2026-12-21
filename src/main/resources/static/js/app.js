@@ -761,11 +761,10 @@ function bindChartHover(chart, tipId) {
   };
 }
 
-function prepareChart(canvas, data, points, xMode, track) {
+function prepareChart(canvas, data, points, xMode, track, cssHeight = 360) {
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
   const cssWidth = Math.max(320, Math.floor(rect.width));
-  const cssHeight = 360;
   canvas.width = Math.floor(cssWidth * dpr);
   canvas.height = Math.floor(cssHeight * dpr);
   canvas.style.height = `${cssHeight}px`;
