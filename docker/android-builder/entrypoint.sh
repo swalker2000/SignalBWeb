@@ -76,7 +76,7 @@ prefer_ipv4() {
 }
 
 github_resolves() {
-  getent ahostsv4 github.com >/dev/null 2>&1
+  timeout 5 getent ahostsv4 github.com >/dev/null 2>&1
 }
 
 wait_handshake() {
@@ -94,7 +94,7 @@ wait_handshake() {
 
 pin_github() {
   local ip
-  ip="$(getent ahostsv4 github.com | awk '{print $1; exit}')"
+  ip="$(timeout 5 getent ahostsv4 github.com | awk '{print $1; exit}')"
   if [[ -z "${ip}" ]]; then
     return 1
   fi

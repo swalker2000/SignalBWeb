@@ -39,22 +39,7 @@ if conf="$(wg_conf)"; then
   /usr/local/bin/wg-quick up wg0
   echo "WireGuard поднят"
   wg show
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    handshake="$(wg show wg0 latest-handshakes 2>/dev/null | awk '{print $2; exit}')"
-    if [[ -n "${handshake}" && "${handshake}" != "0" ]]; then
-      break
-    fi
-    sleep 1
-  done
-  dns_ok=0
-  for _ in 1 2 3 4 5 6; do
-    if getent hosts api.telegram.org >/dev/null 2>&1; then
-      dns_ok=1
-      break
-    fi
-    sleep 2
-  done
-  if [[ "$dns_ok" -ne 1 ]]; then
+  if ! timeout 3 getent hosts api.telegram.org >/dev/null 2>&1; then
     echo "DNS туннеля не отвечает, ставлю 1.1.1.1" >&2
     printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf || true
   fi
