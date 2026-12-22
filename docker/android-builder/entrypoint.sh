@@ -317,11 +317,14 @@ build_apk() {
   local wrapper="$SRC_DIR/gradle/wrapper/gradle-wrapper.properties"
   fetch_gradle "$wrapper" || return 1
   echo "Запускаю сборку APK. После старта Gradle качает зависимости, это может занять несколько минут."
+  # Через туннель параллельные keep-alive запросы к Maven Central часто рвутся.
   (
     cd "$SRC_DIR"
-    ./gradlew assembleDebug --no-daemon --console=plain --info \
+    ./gradlew assembleDebug --no-daemon --console=plain --info --max-workers=2 \
       -Dorg.gradle.internal.http.connectionTimeout=120000 \
       -Dorg.gradle.internal.http.socketTimeout=600000 \
+      -Dhttp.keepAlive=false \
+      -Dhttp.maxConnections=2 \
       -PsignalbPublicUrl="$PUBLIC_URL"
   ) &
   local gradle_pid=$!
@@ -329,11 +332,14 @@ build_apk() {
   started="$(date +%s)"
   while kill -0 "$gradle_pid" 2>/dev/null; do
     sleep 10
-    local cache_mb=0
+    local cache_kb=0 tmp_count=0
     if [[ -d /root/.gradle ]]; then
-      cache_mb="$(du -sm /root/.gradle 2>/dev/null | awk '{print $1}')"
+      cache_kb="$(du -sk /root/.gradle 2>/dev/null | awk '{print $1}')"
     fi
-    echo "Gradle ещё работает: $(( $(date +%s) - started )) с, кэш ${cache_mb:-0} МиБ"
+    if [[ -d /root/.gradle/.tmp ]]; then
+      tmp_count="$(find /root/.gradle/.tmp -type f 2>/dev/null | wc -l | tr -d ' ')"
+    fi
+    echo "Gradle ещё работает: $(( $(date +%s) - started )) с, кэш ${cache_kb:-0} КиБ, временных загрузок ${tmp_count}"
   done
   if ! wait "$gradle_pid"; then
     return 1
