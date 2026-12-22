@@ -20,11 +20,16 @@ RUN apt-get update \
       wireguard-tools \
  && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man /usr/share/locale /tmp/* \
  && mkdir -p "${ANDROID_HOME}/cmdline-tools" \
- && wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip \
+ && echo "Скачиваю Android command line tools" \
+ && wget --timeout=30 --tries=5 --progress=dot:giga \
+      https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+      -O /tmp/cmdline-tools.zip \
  && unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools" \
  && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
  && rm /tmp/cmdline-tools.zip \
- && yes | sdkmanager --licenses >/dev/null \
+ && echo "Принимаю лицензии Android SDK" \
+ && yes | sdkmanager --licenses \
+ && echo "Ставлю Android build-tools 35" \
  && sdkmanager --install "build-tools;35.0.0" \
  && rm -rf \
       "${ANDROID_HOME}/build-tools/35.0.0/renderscript" \
@@ -32,6 +37,7 @@ RUN apt-get update \
       "${ANDROID_HOME}/.temp" \
       /root/.android \
       /tmp/* \
+ && echo "Ставлю Android platform 35" \
  && sdkmanager --install "platforms;android-35" \
  && rm -rf \
       "${ANDROID_HOME}/platforms/android-35/skins" \
@@ -39,7 +45,8 @@ RUN apt-get update \
       "${ANDROID_HOME}/cmdline-tools" \
       "${ANDROID_HOME}/.temp" \
       /root/.android \
-      /tmp/*
+      /tmp/* \
+ && echo "Android SDK установлен"
 
 # Ubuntu 25+ вешает AppArmor на /usr/bin/wg и /bin/bash. Копии вне этих путей
 # не попадают под хостовые профили.
