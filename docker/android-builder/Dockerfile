@@ -25,7 +25,14 @@ RUN apt-get update \
  && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
  && rm /tmp/cmdline-tools.zip \
  && yes | sdkmanager --licenses >/dev/null \
- && sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+ && sdkmanager --install "platforms;android-35" "build-tools;35.0.0" \
+ && rm -rf \
+      "${ANDROID_HOME}/build-tools/35.0.0/renderscript" \
+      "${ANDROID_HOME}/build-tools/35.0.0/lld-bin" \
+      "${ANDROID_HOME}/platforms/android-35/skins" \
+      "${ANDROID_HOME}/platforms/android-35/templates" \
+      /root/.android/cache \
+      /tmp/*
 
 # Ubuntu 25+ вешает AppArmor на /usr/bin/wg и /bin/bash. Копии вне этих путей
 # не попадают под хостовые профили.
