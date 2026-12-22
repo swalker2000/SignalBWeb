@@ -58,6 +58,11 @@ services:
       - ./cert:/config:ro
     sysctls:
       - net.ipv4.conf.all.src_valid_mark=1
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)\" && ( [ ! -f /config/TgWg.conf ] && [ ! -f /config/SignalB.conf ] || /usr/local/bin/wg show wg0 | grep -q 'latest handshake' )"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
     networks: [signalb]
 
@@ -66,6 +71,9 @@ services:
     build:
       context: .
       dockerfile: docker/android-builder/Dockerfile
+    depends_on:
+      telegram-gw:
+        condition: service_healthy
     cap_add:
       - NET_ADMIN
     privileged: true
@@ -73,18 +81,18 @@ services:
       # privileged сам ставит unconfined, и тогда Ubuntu 25+ вешает хостовые
       # профили на /bin/bash: libtinfo.so.6 → Permission denied.
       - apparmor:docker-default
+    # Один клиентский ключ WireGuard нельзя поднимать в двух контейнерах:
+    # они перебивают endpoint друг друга, и DNS с HTTPS начинают отваливаться.
+    network_mode: "service:telegram-gw"
     volumes:
       - ./cert:/config:ro
       - signalb-android-apk:/artifacts
-    sysctls:
-      - net.ipv4.conf.all.src_valid_mark=1
     environment:
       SIGNALB_PUBLIC_URL: ${SIGNALB_PUBLIC_URL:-http://localhost:6070}
       SIGNALB_ANDROID_REPO: ${SIGNALB_ANDROID_REPO:-https://github.com/swalker2000/SignalBAndroid.git}
       SIGNALB_ANDROID_TOKEN: ${SIGNALB_ANDROID_TOKEN:-}
       SIGNALB_ANDROID_BRANCH: ${SIGNALB_ANDROID_BRANCH:-main}
     restart: unless-stopped
-    networks: [signalb]
 
 volumes:
   signalb-pg:

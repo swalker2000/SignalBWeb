@@ -13,18 +13,125 @@ mkdir -p "$ARTIFACT_DIR" /etc/wireguard
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export GIT_TERMINAL_PROMPT=0
 
+wg_conf() {
+  local candidate
+  for candidate in /config/TgWg.conf /config/SignalB.conf; do
+    if [[ -f "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+kernel_wireguard() {
+  if ip link add wgprobe type wireguard >/dev/null 2>&1; then
+    ip link delete wgprobe >/dev/null 2>&1 || true
+    return 0
+  fi
+  return 1
+}
+
 start_wireguard() {
-  if [[ -f /config/TgWg.conf ]]; then
-    cp /config/TgWg.conf /etc/wireguard/wg0.conf
-    chmod 600 /etc/wireguard/wg0.conf
+  if ip link show wg0 >/dev/null 2>&1; then
+    echo "Туннель wg0 уже поднят, повторно не стартую"
+    wg show
+    return 0
+  fi
+
+  local conf
+  if ! conf="$(wg_conf)"; then
+    echo "Нет cert/TgWg.conf — сборщик Android работает без WireGuard. Для внешнего контура положите сертификат в cert/." >&2
+    return 0
+  fi
+
+  cp "$conf" /etc/wireguard/wg0.conf
+  # IPv6 через туннель ломает резолв: git ждёт AAAA и пишет Could not resolve host.
+  sed -i -E 's/,?[[:space:]]*::\/0//; s/AllowedIPs[[:space:]]*=[[:space:]]*,/AllowedIPs = /' /etc/wireguard/wg0.conf
+  chmod 600 /etc/wireguard/wg0.conf
+  if [[ -w /proc/sys/net/ipv4/conf/all/src_valid_mark ]]; then
+    echo 1 > /proc/sys/net/ipv4/conf/all/src_valid_mark || true
+  fi
+
+  # userspace wireguard-go даёт handshake, но DNS и HTTPS через туннель зависают.
+  if kernel_wireguard; then
+    echo "WireGuard: kernel"
+    unset WG_QUICK_USERSPACE_IMPLEMENTATION || true
+    unset WG_I_PREFER_BUGGY_USERSPACE_AND_KERNEL_IMPLEMENTATION || true
+  else
+    echo "WireGuard: userspace"
     export WG_QUICK_USERSPACE_IMPLEMENTATION=wireguard-go
     export WG_I_PREFER_BUGGY_USERSPACE_AND_KERNEL_IMPLEMENTATION=1
-    /usr/local/bin/wg-quick up wg0
-    echo "WireGuard поднят"
-    wg show
-  else
-    echo "Нет cert/TgWg.conf — сборщик Android работает без WireGuard. Для внешнего контура положите сертификат в cert/." >&2
   fi
+
+  /usr/local/bin/wg-quick up wg0
+  echo "WireGuard поднят"
+  wg show
+}
+
+prefer_ipv4() {
+  if [[ -f /etc/gai.conf ]] && ! grep -q '^precedence ::ffff:0:0/96  100' /etc/gai.conf; then
+    echo 'precedence ::ffff:0:0/96  100' >> /etc/gai.conf || true
+  fi
+}
+
+github_resolves() {
+  getent ahostsv4 github.com >/dev/null 2>&1
+}
+
+wait_handshake() {
+  local i handshake
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    handshake="$(wg show wg0 latest-handshakes 2>/dev/null | awk '{print $2; exit}')"
+    if [[ -n "${handshake}" && "${handshake}" != "0" ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "WireGuard handshake ещё не получен" >&2
+  return 1
+}
+
+pin_github() {
+  local ip
+  ip="$(getent ahostsv4 github.com | awk '{print $1; exit}')"
+  if [[ -z "${ip}" ]]; then
+    return 1
+  fi
+  grep -vE '[[:space:]]github\.com([[:space:]]|$)' /etc/hosts > /tmp/hosts.pin || true
+  echo "${ip} github.com" >> /tmp/hosts.pin
+  cat /tmp/hosts.pin > /etc/hosts
+  echo "hosts: github.com -> ${ip}"
+}
+
+ensure_dns() {
+  prefer_ipv4
+  if ip link show wg0 >/dev/null 2>&1; then
+    wait_handshake || true
+  fi
+  echo "DNS сейчас:"
+  cat /etc/resolv.conf || true
+  local attempt
+  for attempt in 1 2 3 4 5 6; do
+    if github_resolves; then
+      echo "github.com резолвится"
+      pin_github || true
+      return 0
+    fi
+    sleep 2
+  done
+  echo "github.com не резолвится через DNS туннеля, пробую 1.1.1.1" >&2
+  printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf || true
+  for attempt in 1 2 3 4 5; do
+    if github_resolves; then
+      echo "github.com резолвится через 1.1.1.1"
+      pin_github || true
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Не удалось разрешить github.com" >&2
+  return 1
 }
 
 log_access() {
@@ -74,11 +181,13 @@ build_apk() {
     return 1
   fi
 
+  ensure_dns || return 1
+
   local url
   url="$(clone_url)"
   rm -rf "$SRC_DIR"
   echo "Клонирую Android-репозиторий, ветка ${BRANCH}"
-  git clone --branch "$BRANCH" --single-branch --depth 1 "$url" "$SRC_DIR" || return 1
+  git -c http.version=HTTP/1.1 clone --branch "$BRANCH" --single-branch --depth 1 "$url" "$SRC_DIR" || return 1
   git -C "$SRC_DIR" remote set-url origin "$REPO" || true
 
   export ANDROID_SRC="$SRC_DIR"
@@ -115,6 +224,7 @@ build_apk() {
 }
 
 start_wireguard
+ensure_dns || true
 log_access
 
 attempt=1
