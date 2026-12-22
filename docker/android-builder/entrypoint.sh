@@ -16,7 +16,14 @@ export GIT_TERMINAL_PROMPT=0
 start_wireguard() {
   if [[ -f /config/TgWg.conf ]]; then
     cp /config/TgWg.conf /etc/wireguard/wg0.conf
+    # В контейнере IPv6 через туннель часто ломает резолв: getent берёт A,
+    # а git ждёт AAAA и пишет Could not resolve host.
+    sed -i -E 's/,?[[:space:]]*::\/0//; s/AllowedIPs[[:space:]]*=[[:space:]]*,/AllowedIPs = /' /etc/wireguard/wg0.conf
     chmod 600 /etc/wireguard/wg0.conf
+    if [[ -w /proc/sys/net/ipv4/conf/all/src_valid_mark ]]; then
+      echo 1 > /proc/sys/net/ipv4/conf/all/src_valid_mark || true
+    fi
+    echo "src_valid_mark=$(cat /proc/sys/net/ipv4/conf/all/src_valid_mark 2>/dev/null || echo недоступен)"
     export WG_QUICK_USERSPACE_IMPLEMENTATION=wireguard-go
     export WG_I_PREFER_BUGGY_USERSPACE_AND_KERNEL_IMPLEMENTATION=1
     /usr/local/bin/wg-quick up wg0
@@ -29,23 +36,65 @@ start_wireguard() {
   fi
 }
 
+prefer_ipv4() {
+  if [[ -f /etc/gai.conf ]] && ! grep -q '^precedence ::ffff:0:0/96  100' /etc/gai.conf; then
+    echo 'precedence ::ffff:0:0/96  100' >> /etc/gai.conf || true
+  fi
+}
+
+resolve_ipv4() {
+  local host="$1"
+  getent ahostsv4 "$host" | awk '{print $1; exit}'
+}
+
+pin_hosts() {
+  local host ip
+  for host in \
+    github.com \
+    codeload.github.com \
+    objects.githubusercontent.com \
+    services.gradle.org \
+    downloads.gradle.org \
+    repo.maven.apache.org \
+    repo1.maven.org \
+    dl.google.com \
+    maven.google.com \
+    plugins.gradle.org \
+    plugins-artifacts.gradle.org
+  do
+    ip="$(resolve_ipv4 "$host" || true)"
+    if [[ -n "${ip}" ]]; then
+      if grep -qE "[[:space:]]${host}([[:space:]]|$)" /etc/hosts; then
+        sed -i -E "/[[:space:]]${host}([[:space:]]|$)/d" /etc/hosts || true
+      fi
+      echo "${ip} ${host}" >> /etc/hosts
+      echo "hosts: ${host} -> ${ip}"
+    else
+      echo "Не удалось получить IPv4 для ${host}" >&2
+    fi
+  done
+}
+
 github_resolves() {
-  getent hosts github.com >/dev/null 2>&1
+  [[ -n "$(resolve_ipv4 github.com || true)" ]]
 }
 
 ensure_dns() {
+  prefer_ipv4
   echo "DNS сейчас:"
   cat /etc/resolv.conf || true
   if github_resolves; then
     echo "github.com резолвится"
+    pin_hosts
     return 0
   fi
   echo "github.com не резолвится, подставляю DNS" >&2
   local dns
-  for dns in 1.1.1.1 8.8.8.8 9.9.9.9; do
+  for dns in 1.1.1.1 8.8.8.8 9.9.9.9 10.66.66.1; do
     printf 'nameserver %s\n' "$dns" > /etc/resolv.conf || true
     if github_resolves; then
       echo "github.com резолвится через ${dns}"
+      pin_hosts
       return 0
     fi
   done
@@ -106,7 +155,7 @@ build_apk() {
   url="$(clone_url)"
   rm -rf "$SRC_DIR"
   echo "Клонирую Android-репозиторий, ветка ${BRANCH}"
-  git clone --branch "$BRANCH" --single-branch --depth 1 "$url" "$SRC_DIR" || return 1
+  git -c http.version=HTTP/1.1 clone --branch "$BRANCH" --single-branch --depth 1 "$url" "$SRC_DIR" || return 1
   git -C "$SRC_DIR" remote set-url origin "$REPO" || true
 
   export ANDROID_SRC="$SRC_DIR"
