@@ -37,6 +37,10 @@ if conf="$(wg_conf)"; then
     export WG_I_PREFER_BUGGY_USERSPACE_AND_KERNEL_IMPLEMENTATION=1
   fi
   /usr/local/bin/wg-quick up wg0
+  # Крупные загрузки через туннель часто зависают на хвосте из-за MTU.
+  ip link set dev wg0 mtu 1280 || true
+  iptables -t mangle -C OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null \
+    || iptables -t mangle -A OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu || true
   echo "WireGuard поднят"
   wg show
   if ! timeout 3 getent hosts api.telegram.org >/dev/null 2>&1; then

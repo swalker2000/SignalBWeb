@@ -35,6 +35,9 @@ kernel_wireguard() {
 start_wireguard() {
   if ip link show wg0 >/dev/null 2>&1; then
     echo "Туннель wg0 уже поднят, повторно не стартую"
+    ip link set dev wg0 mtu 1280 || true
+    iptables -t mangle -C OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null \
+      || iptables -t mangle -A OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu || true
     wg show
     return 0
   fi
@@ -65,6 +68,9 @@ start_wireguard() {
   fi
 
   /usr/local/bin/wg-quick up wg0
+  ip link set dev wg0 mtu 1280 || true
+  iptables -t mangle -C OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null \
+    || iptables -t mangle -A OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu || true
   echo "WireGuard поднят"
   wg show
 }
@@ -92,16 +98,30 @@ wait_handshake() {
   return 1
 }
 
-pin_github() {
+pin_host() {
+  local host="$1"
   local ip
-  ip="$(timeout 5 getent ahostsv4 github.com | awk '{print $1; exit}')"
+  ip="$(timeout 5 getent ahostsv4 "$host" | awk '{print $1; exit}')"
   if [[ -z "${ip}" ]]; then
     return 1
   fi
-  grep -vE '[[:space:]]github\.com([[:space:]]|$)' /etc/hosts > /tmp/hosts.pin || true
-  echo "${ip} github.com" >> /tmp/hosts.pin
+  grep -vE "[[:space:]]${host}([[:space:]]|$)" /etc/hosts > /tmp/hosts.pin || true
+  echo "${ip} ${host}" >> /tmp/hosts.pin
   cat /tmp/hosts.pin > /etc/hosts
-  echo "hosts: github.com -> ${ip}"
+  echo "hosts: ${host} -> ${ip}"
+}
+
+pin_build_hosts() {
+  local host
+  for host in \
+    github.com \
+    services.gradle.org \
+    downloads.gradle.org \
+    objects.githubusercontent.com \
+    release-assets.githubusercontent.com
+  do
+    pin_host "$host" || true
+  done
 }
 
 ensure_dns() {
@@ -115,7 +135,7 @@ ensure_dns() {
   for attempt in 1 2 3 4 5 6; do
     if github_resolves; then
       echo "github.com резолвится"
-      pin_github || true
+      pin_build_hosts || true
       return 0
     fi
     sleep 2
@@ -125,7 +145,7 @@ ensure_dns() {
   for attempt in 1 2 3 4 5; do
     if github_resolves; then
       echo "github.com резолвится через 1.1.1.1"
-      pin_github || true
+      pin_build_hosts || true
       return 0
     fi
     sleep 2
@@ -168,28 +188,58 @@ PY
   if [[ ! -s "$zip" ]] || ! unzip -tqq "$zip" >/dev/null 2>&1; then
     echo "Скачиваю Gradle: ${dist_url}"
     total="$(curl -4 -sIL --max-time 30 "$dist_url" | awk 'BEGIN{IGNORECASE=1} /^content-length:/ {print $2}' | tr -d '\r' | tail -n 1)"
-    rm -f "${zip}.part"
-    curl -4 -sS --http1.1 -L --fail --retry 8 --retry-all-errors --retry-delay 3 \
-      --connect-timeout 30 --speed-time 60 --speed-limit 1024 \
-      -o "${zip}.part" "$dist_url" &
-    local curl_pid=$!
-    while kill -0 "$curl_pid" 2>/dev/null; do
-      sleep 5
-      local now=0
+    local attempt=1
+    local downloaded=0
+    while (( attempt <= 8 )); do
+      local before=0
       if [[ -f "${zip}.part" ]]; then
-        now="$(wc -c < "${zip}.part" | tr -d ' ')"
+        before="$(wc -c < "${zip}.part" | tr -d ' ')"
       fi
-      if [[ -n "${total}" && "${total}" =~ ^[0-9]+$ && "${total}" -gt 0 ]]; then
-        echo "Gradle: $(( now / 1048576 ))/$(( total / 1048576 )) МиБ ($(( now * 100 / total ))%)"
-      else
-        echo "Gradle: скачано $(( now / 1048576 )) МиБ"
+      if (( before > 0 )); then
+        echo "Продолжаю загрузку Gradle с $(( before / 1048576 )) МиБ, попытка ${attempt}"
       fi
+      curl -4 -sS --http1.1 -L --fail -C - \
+        --connect-timeout 30 --speed-time 20 --speed-limit 1024 \
+        -o "${zip}.part" "$dist_url" &
+      local curl_pid=$!
+      local last="$before"
+      local stalled=0
+      while kill -0 "$curl_pid" 2>/dev/null; do
+        sleep 5
+        local now=0
+        if [[ -f "${zip}.part" ]]; then
+          now="$(wc -c < "${zip}.part" | tr -d ' ')"
+        fi
+        if [[ -n "${total}" && "${total}" =~ ^[0-9]+$ && "${total}" -gt 0 ]]; then
+          echo "Gradle: $(( now / 1048576 ))/$(( total / 1048576 )) МиБ ($(( now * 100 / total ))%)"
+        else
+          echo "Gradle: скачано $(( now / 1048576 )) МиБ"
+        fi
+        if (( now > last )); then
+          last="$now"
+          stalled=0
+        else
+          stalled=$((stalled + 5))
+        fi
+        if (( stalled >= 20 )); then
+          echo "Загрузка Gradle остановилась на $(( now / 1048576 )) МиБ, переподключаюсь" >&2
+          kill "$curl_pid" 2>/dev/null || true
+          break
+        fi
+      done
+      wait "$curl_pid" 2>/dev/null || true
+      if [[ -f "${zip}.part" ]] && unzip -tqq "${zip}.part" >/dev/null 2>&1; then
+        downloaded=1
+        break
+      fi
+      echo "Gradle ещё не скачан целиком, попытка ${attempt}" >&2
+      attempt=$((attempt + 1))
+      sleep 2
     done
-    if ! wait "$curl_pid"; then
+    if (( downloaded != 1 )); then
       echo "Не удалось скачать Gradle" >&2
       return 1
     fi
-    unzip -tqq "${zip}.part" >/dev/null || return 1
     mv "${zip}.part" "$zip"
     echo "Gradle скачан: $(wc -c < "$zip" | tr -d ' ') байт"
   else
