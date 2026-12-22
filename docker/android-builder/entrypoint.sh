@@ -27,8 +27,10 @@ start_wireguard() {
     export WG_QUICK_USERSPACE_IMPLEMENTATION=wireguard-go
     export WG_I_PREFER_BUGGY_USERSPACE_AND_KERNEL_IMPLEMENTATION=1
     /usr/local/bin/wg-quick up wg0
-    # На WireGuard TLS часто рвётся из-за MTU, а wg-quick может переписать DNS.
+    # На WireGuard крупные загрузки зависают, если TCP не ужимает MSS под MTU туннеля.
     ip link set dev wg0 mtu 1280 || true
+    iptables -t mangle -C OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null \
+      || iptables -t mangle -A OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu || true
     echo "WireGuard поднят"
     wg show
   else
@@ -53,6 +55,7 @@ pin_hosts() {
     github.com \
     codeload.github.com \
     objects.githubusercontent.com \
+    release-assets.githubusercontent.com \
     services.gradle.org \
     downloads.gradle.org \
     repo.maven.apache.org \
@@ -64,10 +67,9 @@ pin_hosts() {
   do
     ip="$(resolve_ipv4 "$host" || true)"
     if [[ -n "${ip}" ]]; then
-      if grep -qE "[[:space:]]${host}([[:space:]]|$)" /etc/hosts; then
-        sed -i -E "/[[:space:]]${host}([[:space:]]|$)/d" /etc/hosts || true
-      fi
-      echo "${ip} ${host}" >> /etc/hosts
+      grep -vE "[[:space:]]${host}([[:space:]]|$)" /etc/hosts > /tmp/hosts.pin || true
+      echo "${ip} ${host}" >> /tmp/hosts.pin
+      cat /tmp/hosts.pin > /etc/hosts
       echo "hosts: ${host} -> ${ip}"
     else
       echo "Не удалось получить IPv4 для ${host}" >&2
@@ -113,6 +115,48 @@ log_access() {
   else
     echo "Туннель wg0 не поднят" >&2
   fi
+}
+
+fetch_gradle() {
+  local props="$1"
+  local dist_url zip_name zip
+  dist_url="$(python3 - "$props" <<'PY'
+import pathlib, sys
+text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+for line in text.splitlines():
+    if line.startswith("distributionUrl="):
+        print(line.split("=", 1)[1].replace("\\:", ":").replace("\\/", "/"))
+        break
+PY
+)"
+  if [[ -z "$dist_url" ]]; then
+    echo "В gradle-wrapper.properties нет distributionUrl" >&2
+    return 1
+  fi
+  zip_name="$(basename "${dist_url%%\?*}")"
+  zip="/opt/${zip_name}"
+  if [[ ! -s "$zip" ]] || ! unzip -tqq "$zip" >/dev/null 2>&1; then
+    echo "Скачиваю Gradle: ${dist_url}"
+    curl -4 --http1.1 -L --fail --retry 8 --retry-all-errors --retry-delay 3 \
+      --connect-timeout 30 --speed-time 60 --speed-limit 1024 \
+      -o "${zip}.part" "$dist_url" || return 1
+    unzip -tqq "${zip}.part" >/dev/null || return 1
+    mv "${zip}.part" "$zip"
+  fi
+  python3 - "$props" "$zip" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+zip_path = sys.argv[2]
+lines = []
+for line in path.read_text(encoding="utf-8").splitlines():
+    if line.startswith("distributionUrl="):
+        lines.append("distributionUrl=file\\://" + zip_path)
+    elif line.startswith("networkTimeout="):
+        lines.append("networkTimeout=600000")
+    else:
+        lines.append(line)
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
 }
 
 clone_url() {
@@ -163,13 +207,7 @@ build_apk() {
 
   chmod +x "$SRC_DIR/gradlew" || return 1
   local wrapper="$SRC_DIR/gradle/wrapper/gradle-wrapper.properties"
-  if [[ -f "$wrapper" ]]; then
-    if grep -q '^networkTimeout=' "$wrapper"; then
-      sed -i 's/^networkTimeout=.*/networkTimeout=600000/' "$wrapper"
-    else
-      printf '\nnetworkTimeout=600000\n' >> "$wrapper"
-    fi
-  fi
+  fetch_gradle "$wrapper" || return 1
   (
     cd "$SRC_DIR"
     ./gradlew assembleDebug --no-daemon \
