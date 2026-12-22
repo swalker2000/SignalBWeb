@@ -354,7 +354,8 @@ EOF
       -Dorg.gradle.internal.http.socketTimeout=45000 \
       -Dhttp.keepAlive=false \
       -Dhttp.maxConnections=2 \
-      -PsignalbPublicUrl="$PUBLIC_URL"
+      -PsignalbPublicUrl="$PUBLIC_URL" \
+      -PsignalbBranch="$BRANCH"
   ) &
   local gradle_pid=$!
   local started

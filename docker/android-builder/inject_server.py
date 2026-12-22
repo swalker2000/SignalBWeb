@@ -10,6 +10,7 @@ import sys
 DEFAULT_URL = "http://10.0.2.2:6070"
 ROOT = pathlib.Path(os.environ.get("ANDROID_SRC", "/src"))
 PUBLIC_URL = os.environ.get("SIGNALB_PUBLIC_URL", "").strip().rstrip("/")
+BRANCH = os.environ.get("SIGNALB_ANDROID_BRANCH", "").strip()
 SKIP_SUFFIXES = {".apk", ".jar", ".png", ".jpg", ".webp", ".so", ".keystore"}
 TEXT_SUFFIXES = {".kt", ".kts", ".java", ".xml", ".properties", ".gradle"}
 
@@ -39,8 +40,15 @@ def main() -> int:
 
     gradle_properties = ROOT / "gradle.properties"
     existing = gradle_properties.read_text(encoding="utf-8") if gradle_properties.exists() else ""
-    lines = [line for line in existing.splitlines() if not line.startswith("signalbPublicUrl=")]
+    lines = [
+        line
+        for line in existing.splitlines()
+        if not line.startswith("signalbPublicUrl=") and not line.startswith("signalbBranch=")
+    ]
     lines.append(f"signalbPublicUrl={PUBLIC_URL}")
+    if BRANCH:
+        lines.append(f"signalbBranch={BRANCH}")
+        print(f"Ветка сборки: {BRANCH}")
     gradle_properties.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     replaced = 0
