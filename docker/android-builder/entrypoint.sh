@@ -100,9 +100,17 @@ wait_handshake() {
 
 pin_host() {
   local host="$1"
-  local ip
-  ip="$(timeout 5 getent ahostsv4 "$host" | awk '{print $1; exit}')"
+  local ip=""
+  local attempt
+  for attempt in 1 2 3; do
+    ip="$(timeout 8 getent ahostsv4 "$host" | awk '{print $1; exit}')"
+    if [[ -n "${ip}" ]]; then
+      break
+    fi
+    sleep 1
+  done
   if [[ -z "${ip}" ]]; then
+    echo "Не удалось закрепить ${host}" >&2
     return 1
   fi
   grep -vE "[[:space:]]${host}([[:space:]]|$)" /etc/hosts > /tmp/hosts.pin || true
@@ -123,6 +131,7 @@ pin_build_hosts() {
     maven.google.com \
     repo.maven.apache.org \
     repo1.maven.org \
+    maven-central.storage-download.googleapis.com \
     plugins.gradle.org \
     plugins-artifacts.gradle.org
   do
@@ -317,12 +326,24 @@ build_apk() {
   local wrapper="$SRC_DIR/gradle/wrapper/gradle-wrapper.properties"
   fetch_gradle "$wrapper" || return 1
   echo "Запускаю сборку APK. После старта Gradle качает зависимости, это может занять несколько минут."
-  # Через туннель параллельные keep-alive запросы к Maven Central часто рвутся.
+  cat > /tmp/maven-mirrors.init.gradle <<'EOF'
+def addMirror(handler) {
+    handler.maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+    handler.maven { url "https://repo1.maven.org/maven2/" }
+}
+settingsEvaluated { settings ->
+    settings.pluginManagement.repositories { addMirror(it) }
+    settings.dependencyResolutionManagement.repositories { addMirror(it) }
+}
+EOF
+  # Через туннель Maven Central иногда зависает на отдельных файлах.
+  # Короткий socketTimeout даёт Gradle шанс повторить запрос или взять зеркало.
   (
     cd "$SRC_DIR"
     ./gradlew assembleDebug --no-daemon --console=plain --info --max-workers=2 \
-      -Dorg.gradle.internal.http.connectionTimeout=120000 \
-      -Dorg.gradle.internal.http.socketTimeout=600000 \
+      --init-script /tmp/maven-mirrors.init.gradle \
+      -Dorg.gradle.internal.http.connectionTimeout=30000 \
+      -Dorg.gradle.internal.http.socketTimeout=45000 \
       -Dhttp.keepAlive=false \
       -Dhttp.maxConnections=2 \
       -PsignalbPublicUrl="$PUBLIC_URL"
@@ -332,14 +353,15 @@ build_apk() {
   started="$(date +%s)"
   while kill -0 "$gradle_pid" 2>/dev/null; do
     sleep 10
-    local cache_kb=0 tmp_count=0
+    local cache_kb=0 tmp_count=0 tmp_kb=0
     if [[ -d /root/.gradle ]]; then
       cache_kb="$(du -sk /root/.gradle 2>/dev/null | awk '{print $1}')"
     fi
     if [[ -d /root/.gradle/.tmp ]]; then
       tmp_count="$(find /root/.gradle/.tmp -type f 2>/dev/null | wc -l | tr -d ' ')"
+      tmp_kb="$(du -sk /root/.gradle/.tmp 2>/dev/null | awk '{print $1}')"
     fi
-    echo "Gradle ещё работает: $(( $(date +%s) - started )) с, кэш ${cache_kb:-0} КиБ, временных загрузок ${tmp_count}"
+    echo "Gradle ещё работает: $(( $(date +%s) - started )) с, кэш ${cache_kb:-0} КиБ, временных загрузок ${tmp_count} (${tmp_kb:-0} КиБ)"
   done
   if ! wait "$gradle_pid"; then
     return 1
