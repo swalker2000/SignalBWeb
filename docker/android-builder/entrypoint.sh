@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/local/bin/bash
 set -euo pipefail
 
 ARTIFACT_DIR="${ARTIFACT_DIR:-/artifacts}"
@@ -19,7 +19,7 @@ start_wireguard() {
     chmod 600 /etc/wireguard/wg0.conf
     export WG_QUICK_USERSPACE_IMPLEMENTATION=wireguard-go
     export WG_I_PREFER_BUGGY_USERSPACE_AND_KERNEL_IMPLEMENTATION=1
-    wg-quick up wg0
+    /usr/local/bin/wg-quick up wg0
   else
     echo "Нет cert/TgWg.conf — сборщик Android работает без WireGuard. Для внешнего контура положите сертификат в cert/." >&2
   fi

@@ -27,6 +27,14 @@ RUN apt-get update \
  && yes | sdkmanager --licenses >/dev/null \
  && sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
+# Ubuntu 25+ вешает AppArmor на /usr/bin/wg и /bin/bash. Копии вне этих путей
+# не попадают под хостовые профили.
+RUN cp /bin/bash /usr/local/bin/bash \
+ && cp /usr/bin/wg /usr/local/bin/wg \
+ && cp /usr/bin/wg-quick /usr/local/bin/wg-quick \
+ && cp /usr/bin/wireguard /usr/local/bin/wireguard-go \
+ && sed -i '1s|^#!.*|#!/usr/local/bin/bash|' /usr/local/bin/wg-quick
+
 COPY docker/android-builder/inject_server.py /opt/inject_server.py
 COPY docker/android-builder/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

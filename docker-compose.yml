@@ -70,7 +70,9 @@ services:
       - NET_ADMIN
     privileged: true
     security_opt:
-      - apparmor:unconfined
+      # privileged сам ставит unconfined, и тогда Ubuntu 25+ вешает хостовые
+      # профили на /bin/bash: libtinfo.so.6 → Permission denied.
+      - apparmor:docker-default
     volumes:
       - ./cert:/config:ro
       - signalb-android-apk:/artifacts
