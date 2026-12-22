@@ -1,0 +1,35 @@
+FROM eclipse-temurin:17-jdk-jammy
+
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=/opt/android-sdk
+ENV PATH="/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:${PATH}"
+
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      bash \
+      ca-certificates \
+      curl \
+      git \
+      iproute2 \
+      iptables \
+      openresolv \
+      python3 \
+      unzip \
+      wget \
+      wireguard-go \
+      wireguard-tools \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+ && wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip \
+ && unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools" \
+ && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
+ && rm /tmp/cmdline-tools.zip \
+ && yes | sdkmanager --licenses >/dev/null \
+ && sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+COPY docker/android-builder/inject_server.py /opt/inject_server.py
+COPY docker/android-builder/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+VOLUME ["/artifacts"]
+ENTRYPOINT ["/entrypoint.sh"]

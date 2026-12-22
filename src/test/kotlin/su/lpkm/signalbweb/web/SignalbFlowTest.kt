@@ -32,6 +32,13 @@ class SignalbFlowTest {
         mvc.perform(get("/api/public/config"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.telegramBot").value("signalb_monitor_bot"))
+        val cabinet = String(
+            mvc.perform(get("/app.html")).andExpect(status().isOk).andReturn().response.contentAsByteArray,
+            Charsets.UTF_8,
+        )
+        assertTrue(cabinet.contains("Приложение"))
+        mvc.perform(get("/api/android")).andExpect(status().isUnauthorized)
+        mvc.perform(get("/api/android/apk")).andExpect(status().isUnauthorized)
         val register = String(
             mvc.perform(get("/register.html")).andExpect(status().isOk).andReturn().response.contentAsByteArray,
             Charsets.UTF_8,
@@ -44,6 +51,12 @@ class SignalbFlowTest {
                 .content("""{"code":"test-code"}"""),
         ).andExpect(status().isOk).andReturn()
         val cookie = login.response.getCookie("signalb_session") ?: error("нет cookie сессии")
+        mvc.perform(get("/api/android").cookie(cookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.ready").value(false))
+            .andExpect(jsonPath("$.message").value("Ведутся работы. Попробуйте через 40 минут"))
+        mvc.perform(get("/api/android/apk").cookie(cookie))
+            .andExpect(status().isNotFound)
 
         val organizationId = idOf(
             mvc.perform(

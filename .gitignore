@@ -44,3 +44,4 @@ out/
 .env.local
 cert/
 TgWg.conf
+artifacts/

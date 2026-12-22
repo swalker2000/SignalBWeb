@@ -10,6 +10,7 @@ class SignalbProperties {
     var superLogin: String = ""
     var superPassword: String = ""
     var publicUrl: String = "http://localhost:6070"
+    var androidApk: String = "artifacts/signalb.apk"
 }
 
 @ConfigurationProperties(prefix = "telegram")

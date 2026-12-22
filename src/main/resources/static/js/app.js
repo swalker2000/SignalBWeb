@@ -1,4 +1,4 @@
-const state = { panel: "orgs", orgId: null, me: null, orgs: [], lists: {}, metrics: [], catalog: [], dashId: null, dashBoard: null, dashMaps: [], dashCharts: [], dashTracks: {}, tableSearch: {} };
+const state = { panel: "orgs", orgId: null, me: null, orgs: [], lists: {}, metrics: [], catalog: [], dashId: null, dashBoard: null, dashMaps: [], dashCharts: [], dashTracks: {}, tableSearch: {}, androidTimer: null, androidReady: false };
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -254,6 +254,15 @@ async function render() {
     if (state.panel === "charts") await drawChart();
     if (state.panel === "map") drawMap();
     if (state.panel === "dashboards" && typeof drawDashboard === "function") await drawDashboard();
+    if (state.androidTimer) {
+      clearTimeout(state.androidTimer);
+      state.androidTimer = null;
+    }
+    if (state.panel === "android" && !state.androidReady) {
+      state.androidTimer = setTimeout(() => {
+        if (state.panel === "android") render();
+      }, 20000);
+    }
   } catch (error) {
     if (seq !== renderSeq) return;
     showError(error);
@@ -418,6 +427,17 @@ const panels = {
       ${table(["id", "Госномер", "Марка", "Срабатываний", "Показания", "Последний"], cars, "alerts-cars")}
       <h2>Журнал</h2>
       ${table(["Время", "Госномер", "Показание", "Значение", "Порог"], events, "alerts-events")}`;
+  },
+  async android() {
+    const status = await api("/api/android");
+    state.androidReady = Boolean(status.ready);
+    const wait = status.message || "Ведутся работы. Попробуйте через 40 минут";
+    const body = state.androidReady
+      ? `<div class="actions"><a href="/api/android/apk" download="signalb.apk">Скачать APK</a></div>`
+      : `<p class="apk-wait">${esc(wait)}</p>`;
+    return `<h1>Приложение</h1>
+      <p class="muted">APK для телефона водителя. После установки откройте настройки, войдите логином и паролем кабинета и укажите автомобиль.</p>
+      ${body}`;
   },
 };
 

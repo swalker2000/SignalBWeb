@@ -285,6 +285,13 @@ label.check input { width: 1.15rem; height: 1.15rem; padding: 0; accent-color: v
 }
 .actions a:hover { color: var(--bp-ink-primary); background: rgba(56, 189, 248, 0.38); }
 .actions a.ghost:hover { color: var(--bp-accent-bright); background: rgba(10, 38, 68, 0.9); border-color: var(--bp-accent); }
+.apk-wait {
+  margin: 1rem 0 0;
+  color: var(--bp-warn);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
 .features {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
