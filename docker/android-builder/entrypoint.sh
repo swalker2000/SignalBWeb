@@ -20,8 +20,23 @@ start_wireguard() {
     export WG_QUICK_USERSPACE_IMPLEMENTATION=wireguard-go
     export WG_I_PREFER_BUGGY_USERSPACE_AND_KERNEL_IMPLEMENTATION=1
     /usr/local/bin/wg-quick up wg0
+    echo "WireGuard поднят"
+    wg show
   else
     echo "Нет cert/TgWg.conf — сборщик Android работает без WireGuard. Для внешнего контура положите сертификат в cert/." >&2
+  fi
+}
+
+log_access() {
+  if [[ -n "${TOKEN}" ]]; then
+    echo "Токен репозитория задан, ветка ${BRANCH}"
+  else
+    echo "SIGNALB_ANDROID_TOKEN пуст, клонирование идёт без токена" >&2
+  fi
+  if ip link show wg0 >/dev/null 2>&1; then
+    echo "Туннель wg0 активен"
+  else
+    echo "Туннель wg0 не поднят" >&2
   fi
 }
 
@@ -70,9 +85,20 @@ build_apk() {
   python3 /opt/inject_server.py || return 1
 
   chmod +x "$SRC_DIR/gradlew" || return 1
+  local wrapper="$SRC_DIR/gradle/wrapper/gradle-wrapper.properties"
+  if [[ -f "$wrapper" ]]; then
+    if grep -q '^networkTimeout=' "$wrapper"; then
+      sed -i 's/^networkTimeout=.*/networkTimeout=600000/' "$wrapper"
+    else
+      printf '\nnetworkTimeout=600000\n' >> "$wrapper"
+    fi
+  fi
   (
     cd "$SRC_DIR"
-    ./gradlew assembleDebug --no-daemon -PsignalbPublicUrl="$PUBLIC_URL"
+    ./gradlew assembleDebug --no-daemon \
+      -Dorg.gradle.internal.http.connectionTimeout=120000 \
+      -Dorg.gradle.internal.http.socketTimeout=600000 \
+      -PsignalbPublicUrl="$PUBLIC_URL"
   ) || return 1
 
   local built
@@ -89,6 +115,7 @@ build_apk() {
 }
 
 start_wireguard
+log_access
 
 attempt=1
 until build_apk; do
