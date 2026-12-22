@@ -118,7 +118,13 @@ pin_build_hosts() {
     services.gradle.org \
     downloads.gradle.org \
     objects.githubusercontent.com \
-    release-assets.githubusercontent.com
+    release-assets.githubusercontent.com \
+    dl.google.com \
+    maven.google.com \
+    repo.maven.apache.org \
+    repo1.maven.org \
+    plugins.gradle.org \
+    plugins-artifacts.gradle.org
   do
     pin_host "$host" || true
   done
@@ -310,13 +316,28 @@ build_apk() {
   chmod +x "$SRC_DIR/gradlew" || return 1
   local wrapper="$SRC_DIR/gradle/wrapper/gradle-wrapper.properties"
   fetch_gradle "$wrapper" || return 1
+  echo "Запускаю сборку APK. После старта Gradle качает зависимости, это может занять несколько минут."
   (
     cd "$SRC_DIR"
-    ./gradlew assembleDebug --no-daemon --console=plain \
+    ./gradlew assembleDebug --no-daemon --console=plain --info \
       -Dorg.gradle.internal.http.connectionTimeout=120000 \
       -Dorg.gradle.internal.http.socketTimeout=600000 \
       -PsignalbPublicUrl="$PUBLIC_URL"
-  ) || return 1
+  ) &
+  local gradle_pid=$!
+  local started
+  started="$(date +%s)"
+  while kill -0 "$gradle_pid" 2>/dev/null; do
+    sleep 10
+    local cache_mb=0
+    if [[ -d /root/.gradle ]]; then
+      cache_mb="$(du -sm /root/.gradle 2>/dev/null | awk '{print $1}')"
+    fi
+    echo "Gradle ещё работает: $(( $(date +%s) - started )) с, кэш ${cache_mb:-0} МиБ"
+  done
+  if ! wait "$gradle_pid"; then
+    return 1
+  fi
 
   local built
   built="$(find "$SRC_DIR/app/build/outputs/apk" -name '*.apk' | head -n 1)"
