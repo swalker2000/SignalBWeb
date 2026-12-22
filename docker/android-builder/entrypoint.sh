@@ -323,6 +323,14 @@ build_apk() {
   python3 /opt/inject_server.py || return 1
 
   chmod +x "$SRC_DIR/gradlew" || return 1
+  if [[ ! -d /opt/android-sdk/build-tools/34.0.0 ]]; then
+    echo "В образе нет Android SDK Build-Tools 34, ставлю пакет"
+    yes | sdkmanager --install "build-tools;34.0.0" || return 1
+  fi
+  if [[ ! -d /opt/android-sdk/build-tools/35.0.0 ]]; then
+    echo "В образе нет Android SDK Build-Tools 35, ставлю пакет"
+    yes | sdkmanager --install "build-tools;35.0.0" || return 1
+  fi
   local wrapper="$SRC_DIR/gradle/wrapper/gradle-wrapper.properties"
   fetch_gradle "$wrapper" || return 1
   echo "Запускаю сборку APK. После старта Gradle качает зависимости, это может занять несколько минут."
@@ -362,6 +370,12 @@ EOF
       tmp_kb="$(du -sk /root/.gradle/.tmp 2>/dev/null | awk '{print $1}')"
     fi
     echo "Gradle ещё работает: $(( $(date +%s) - started )) с, кэш ${cache_kb:-0} КиБ, временных загрузок ${tmp_count} (${tmp_kb:-0} КиБ)"
+    if [[ -d /root/.gradle/.tmp ]]; then
+      find /root/.gradle/.tmp -type f -printf '  tmp %s %p\n' 2>/dev/null | head -n 8 || true
+    fi
+    if [[ -d /opt/android-sdk/.temp ]]; then
+      find /opt/android-sdk/.temp -type f -printf '  sdk %s %p\n' 2>/dev/null | head -n 8 || true
+    fi
   done
   if ! wait "$gradle_pid"; then
     return 1

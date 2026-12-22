@@ -25,7 +25,7 @@ RUN apt-get update \
  && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
  && rm /tmp/cmdline-tools.zip \
  && yes | sdkmanager --licenses >/dev/null \
- && sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+ && sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0"
 
 # Ubuntu 25+ вешает AppArmor на /usr/bin/wg и /bin/bash. Копии вне этих путей
 # не попадают под хостовые профили.

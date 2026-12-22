@@ -25,6 +25,18 @@ def main() -> int:
     local_properties = ROOT / "local.properties"
     local_properties.write_text(f"sdk.dir={os.environ.get('ANDROID_HOME', '/opt/android-sdk')}\n", encoding="utf-8")
 
+    app_gradle = ROOT / "app" / "build.gradle.kts"
+    if app_gradle.exists():
+        app_text = app_gradle.read_text(encoding="utf-8")
+        if "buildToolsVersion" not in app_text and "compileSdk = 35" in app_text:
+            app_text = app_text.replace(
+                "compileSdk = 35",
+                'compileSdk = 35\n    buildToolsVersion = "35.0.0"',
+                1,
+            )
+            app_gradle.write_text(app_text, encoding="utf-8")
+            print("Для сборки задан buildToolsVersion 35.0.0")
+
     gradle_properties = ROOT / "gradle.properties"
     existing = gradle_properties.read_text(encoding="utf-8") if gradle_properties.exists() else ""
     lines = [line for line in existing.splitlines() if not line.startswith("signalbPublicUrl=")]
