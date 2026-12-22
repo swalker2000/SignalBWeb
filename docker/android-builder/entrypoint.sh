@@ -20,11 +20,37 @@ start_wireguard() {
     export WG_QUICK_USERSPACE_IMPLEMENTATION=wireguard-go
     export WG_I_PREFER_BUGGY_USERSPACE_AND_KERNEL_IMPLEMENTATION=1
     /usr/local/bin/wg-quick up wg0
+    # На WireGuard TLS часто рвётся из-за MTU, а wg-quick может переписать DNS.
+    ip link set dev wg0 mtu 1280 || true
     echo "WireGuard поднят"
     wg show
   else
     echo "Нет cert/TgWg.conf — сборщик Android работает без WireGuard. Для внешнего контура положите сертификат в cert/." >&2
   fi
+}
+
+github_resolves() {
+  getent hosts github.com >/dev/null 2>&1
+}
+
+ensure_dns() {
+  echo "DNS сейчас:"
+  cat /etc/resolv.conf || true
+  if github_resolves; then
+    echo "github.com резолвится"
+    return 0
+  fi
+  echo "github.com не резолвится, подставляю DNS" >&2
+  local dns
+  for dns in 1.1.1.1 8.8.8.8 9.9.9.9; do
+    printf 'nameserver %s\n' "$dns" > /etc/resolv.conf || true
+    if github_resolves; then
+      echo "github.com резолвится через ${dns}"
+      return 0
+    fi
+  done
+  echo "Не удалось разрешить github.com" >&2
+  return 1
 }
 
 log_access() {
@@ -74,6 +100,8 @@ build_apk() {
     return 1
   fi
 
+  ensure_dns || return 1
+
   local url
   url="$(clone_url)"
   rm -rf "$SRC_DIR"
@@ -115,6 +143,7 @@ build_apk() {
 }
 
 start_wireguard
+ensure_dns || true
 log_access
 
 attempt=1
