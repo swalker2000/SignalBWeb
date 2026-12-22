@@ -147,6 +147,70 @@ log_access() {
   fi
 }
 
+fetch_gradle() {
+  local props="$1"
+  local dist_url zip_name zip total
+  dist_url="$(python3 - "$props" <<'PY'
+import pathlib, sys
+text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+for line in text.splitlines():
+    if line.startswith("distributionUrl="):
+        print(line.split("=", 1)[1].replace("\\:", ":").replace("\\/", "/"))
+        break
+PY
+)"
+  if [[ -z "$dist_url" ]]; then
+    echo "В gradle-wrapper.properties нет distributionUrl" >&2
+    return 1
+  fi
+  zip_name="$(basename "${dist_url%%\?*}")"
+  zip="/opt/${zip_name}"
+  if [[ ! -s "$zip" ]] || ! unzip -tqq "$zip" >/dev/null 2>&1; then
+    echo "Скачиваю Gradle: ${dist_url}"
+    total="$(curl -4 -sIL --max-time 30 "$dist_url" | awk 'BEGIN{IGNORECASE=1} /^content-length:/ {print $2}' | tr -d '\r' | tail -n 1)"
+    rm -f "${zip}.part"
+    curl -4 -sS --http1.1 -L --fail --retry 8 --retry-all-errors --retry-delay 3 \
+      --connect-timeout 30 --speed-time 60 --speed-limit 1024 \
+      -o "${zip}.part" "$dist_url" &
+    local curl_pid=$!
+    while kill -0 "$curl_pid" 2>/dev/null; do
+      sleep 5
+      local now=0
+      if [[ -f "${zip}.part" ]]; then
+        now="$(wc -c < "${zip}.part" | tr -d ' ')"
+      fi
+      if [[ -n "${total}" && "${total}" =~ ^[0-9]+$ && "${total}" -gt 0 ]]; then
+        echo "Gradle: $(( now / 1048576 ))/$(( total / 1048576 )) МиБ ($(( now * 100 / total ))%)"
+      else
+        echo "Gradle: скачано $(( now / 1048576 )) МиБ"
+      fi
+    done
+    if ! wait "$curl_pid"; then
+      echo "Не удалось скачать Gradle" >&2
+      return 1
+    fi
+    unzip -tqq "${zip}.part" >/dev/null || return 1
+    mv "${zip}.part" "$zip"
+    echo "Gradle скачан: $(wc -c < "$zip" | tr -d ' ') байт"
+  else
+    echo "Gradle уже скачан: ${zip}"
+  fi
+  python3 - "$props" "$zip" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+zip_path = sys.argv[2]
+lines = []
+for line in path.read_text(encoding="utf-8").splitlines():
+    if line.startswith("distributionUrl="):
+        lines.append("distributionUrl=file\\://" + zip_path)
+    elif line.startswith("networkTimeout="):
+        lines.append("networkTimeout=600000")
+    else:
+        lines.append(line)
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+}
+
 clone_url() {
   python3 - "$REPO" "$TOKEN" <<'PY'
 import sys
@@ -195,16 +259,10 @@ build_apk() {
 
   chmod +x "$SRC_DIR/gradlew" || return 1
   local wrapper="$SRC_DIR/gradle/wrapper/gradle-wrapper.properties"
-  if [[ -f "$wrapper" ]]; then
-    if grep -q '^networkTimeout=' "$wrapper"; then
-      sed -i 's/^networkTimeout=.*/networkTimeout=600000/' "$wrapper"
-    else
-      printf '\nnetworkTimeout=600000\n' >> "$wrapper"
-    fi
-  fi
+  fetch_gradle "$wrapper" || return 1
   (
     cd "$SRC_DIR"
-    ./gradlew assembleDebug --no-daemon \
+    ./gradlew assembleDebug --no-daemon --console=plain \
       -Dorg.gradle.internal.http.connectionTimeout=120000 \
       -Dorg.gradle.internal.http.socketTimeout=600000 \
       -PsignalbPublicUrl="$PUBLIC_URL"
