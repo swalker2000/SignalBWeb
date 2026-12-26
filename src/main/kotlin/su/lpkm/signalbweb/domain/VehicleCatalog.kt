@@ -107,7 +107,12 @@ object VehicleCatalog {
         make("Kia", petrol("Rio"), petrol("Sportage"), diesel("Sportage"), petrol("Sorento"), diesel("Sorento"), petrol("K5"), hybrid("K5 Hybrid")),
         make("Volkswagen", petrol("Polo"), petrol("Tiguan"), diesel("Tiguan"), petrol("Passat"), diesel("Passat"), petrol("Touareg"), diesel("Touareg")),
         make("Skoda", petrol("Rapid"), petrol("Octavia"), diesel("Octavia"), petrol("Kodiaq"), diesel("Kodiaq"), petrol("Karoq")),
-        make("BMW", petrol("3 Series"), diesel("3 Series"), petrol("5 Series"), diesel("5 Series"), petrol("X3"), diesel("X3"), petrol("X5"), diesel("X5"), hybrid("X5 xDrive45e")),
+        make(
+            "BMW",
+            petrol("3 Series"), diesel("3 Series"), petrol("5 Series"), diesel("5 Series"),
+            petrol("X3"), diesel("X3"), petrol("X5"), diesel("X5"), hybrid("X5 xDrive45e"),
+            petrol("R 1250 GS"), petrol("R 1300 GS"), petrol("F 900 GS"), petrol("S 1000 RR"), petrol("G 310 GS"), petrol("R 1250 RT"),
+        ),
         make("Mercedes-Benz", petrol("C-Class"), diesel("C-Class"), petrol("E-Class"), diesel("E-Class"), petrol("GLC"), diesel("GLC"), petrol("Sprinter"), diesel("Sprinter")),
         make("Audi", petrol("A4"), diesel("A4"), petrol("A6"), diesel("A6"), petrol("Q5"), diesel("Q5"), petrol("Q7"), diesel("Q7")),
         make("Ford", petrol("Focus"), petrol("Kuga"), diesel("Kuga"), diesel("Transit"), petrol("Explorer")),
@@ -118,12 +123,31 @@ object VehicleCatalog {
         make("Chery", petrol("Tiggo 4"), petrol("Tiggo 7 Pro"), petrol("Tiggo 8 Pro"), hybrid("Tiggo 8 Pro Hybrid")),
         make("Haval", petrol("Jolion"), petrol("F7"), petrol("Dargo"), petrol("H9"), hybrid("H6 Hybrid")),
         make("Changan", petrol("CS35 Plus"), petrol("CS55 Plus"), petrol("CS75 Plus"), petrol("UNI-K"), petrol("Hunter Plus")),
-        make("Mitsubishi", petrol("Outlander"), hybrid("Outlander PHEV"), petrol("Pajero Sport"), diesel("Pajero Sport"), petrol("L200"), diesel("L200")),
+        make(
+            "Mitsubishi",
+            petrol("Outlander"), hybrid("Outlander PHEV"), petrol("Pajero Sport"), diesel("Pajero Sport"),
+            petrol("L200"), diesel("L200"),
+            petrol("Pajero 4", pajeroPetrol()), diesel("Pajero 4", pajeroDiesel()),
+        ),
         make("Mazda", petrol("CX-5"), diesel("CX-5"), petrol("CX-9"), petrol("6"), petrol("CX-30")),
-        make("Honda", petrol("CR-V"), hybrid("CR-V Hybrid"), petrol("Pilot"), petrol("Civic")),
+        make(
+            "Honda",
+            petrol("CR-V"), hybrid("CR-V Hybrid"), petrol("Pilot"), petrol("Civic"),
+            petrol("CB500F"), petrol("CB500X"), petrol("CB650R"), petrol("CBR650R"),
+            petrol("Africa Twin"), petrol("NC750X"), petrol("Gold Wing"),
+        ),
         make("Subaru", petrol("Forester"), petrol("Outback"), petrol("XV"), petrol("Legacy")),
         make("Volvo", petrol("XC60"), diesel("XC60"), hybrid("XC60 Recharge"), petrol("XC90"), diesel("XC90"), hybrid("XC90 Recharge")),
         make("Great Wall", diesel("Poer"), petrol("Wingle 7")),
+        make("Yamaha", petrol("MT-07"), petrol("MT-09"), petrol("Tracer 9"), petrol("XSR700"), petrol("Ténéré 700"), petrol("YZF-R3"), petrol("YZF-R7"), petrol("YZF-R1")),
+        make("Kawasaki", petrol("Ninja 400"), petrol("Ninja 650"), petrol("Ninja ZX-6R"), petrol("Z650"), petrol("Z900"), petrol("Versys 650"), petrol("Versys 1000"), petrol("Ninja H2")),
+        make("Suzuki", petrol("SV650"), petrol("V-Strom 650"), petrol("V-Strom 1050"), petrol("GSX-S750"), petrol("GSX-S1000"), petrol("Hayabusa"), petrol("GSX-R750")),
+        make("Ducati", petrol("Monster"), petrol("Scrambler"), petrol("DesertX"), petrol("Multistrada V4"), petrol("Panigale V2"), petrol("Panigale V4")),
+        make("KTM", petrol("390 Duke"), petrol("690 Enduro"), petrol("790 Adventure"), petrol("890 Duke"), petrol("1290 Super Adventure")),
+        make("Triumph", petrol("Trident 660"), petrol("Street Triple"), petrol("Speed Twin"), petrol("Bonneville T120"), petrol("Tiger 900"), petrol("Tiger 1200")),
+        make("Harley-Davidson", petrol("Nightster"), petrol("Sportster S"), petrol("Low Rider S"), petrol("Street Glide"), petrol("Pan America")),
+        make("Aprilia", petrol("RS 660"), petrol("Tuono 660"), petrol("Tuareg 660"), petrol("RSV4")),
+        make("CFMoto", petrol("450SR"), petrol("450NK"), petrol("650NK"), petrol("650MT"), petrol("800NK"), petrol("800MT")),
     )
 
     private val makeByName = makes.associateBy { it.name.lowercase() }
@@ -243,9 +267,60 @@ object VehicleCatalog {
         header: String = "",
     ) = ParamDef(key, title, unit, group, command, formula, header, minBytes, trains, defaultEnabled, column)
 
+    private fun pajeroPetrol(): List<ParamDef> {
+        val off = false
+        return listOf(
+            p("pajeroVoltage", "Напряжение ЭБУ", "В", ParamGroup.ELECTRIC, "2101", "A*18.68/255", header = "7E0", defaultEnabled = off),
+            p("pajeroRpm", "Обороты по ДПКВ", "об/мин", ParamGroup.ENGINE, "2101", "C*7968.73/255+B*31.13/255", minBytes = 3, header = "7E0", defaultEnabled = off),
+            p("pajeroIdle", "Заданные обороты холостого хода", "об/мин", ParamGroup.ENGINE, "2101", "E*1992.19/255", minBytes = 5, header = "7E0", defaultEnabled = off),
+            p("pajeroSpeed", "Скорость ЭБУ", "км/ч", ParamGroup.ENGINE, "2101", "B*2", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroIntake", "Температура впуска ЭБУ", "°C", ParamGroup.TEMPERATURE, "2102", "A-40", header = "7E0", defaultEnabled = off),
+            p("pajeroCoolant", "Температура ОЖ ЭБУ", "°C", ParamGroup.TEMPERATURE, "2102", "B-40", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroMap", "Давление во впуске ЭБУ", "кПа", ParamGroup.PRESSURE, "2103", "A*126.16/255+B*0.49/255", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroLoad", "Нагрузка ЭБУ", "%", ParamGroup.ENGINE, "2103", "E*159.38/255", minBytes = 5, header = "7E0", defaultEnabled = off),
+            p("pajeroAfs", "Расходомер воздуха", "В", ParamGroup.PRESSURE, "2103", "C*4.98048/255", minBytes = 3, header = "7E0", defaultEnabled = off),
+            p("pajeroTps", "Дроссель, главный", "В", ParamGroup.ENGINE, "2104", "A*4.98048/255", header = "7E0", defaultEnabled = off),
+            p("pajeroTpsSub", "Дроссель, вторичный", "В", ParamGroup.ENGINE, "2104", "B*4.98048/255", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroTpsTarget", "Заданный дроссель", "В", ParamGroup.ENGINE, "2104", "C*4.98048/255", minBytes = 3, header = "7E0", defaultEnabled = off),
+            p("pajeroAps", "Педаль газа, главный", "В", ParamGroup.ENGINE, "2104", "D*4.98048/255", minBytes = 4, header = "7E0", defaultEnabled = off),
+            p("pajeroApsSub", "Педаль газа, вторичный", "В", ParamGroup.ENGINE, "2104", "E*4.98048/255", minBytes = 5, header = "7E0", defaultEnabled = off),
+            p("pajeroTiming", "Угол опережения ЭБУ", "°", ParamGroup.ENGINE, "2105", "A-20", header = "7E0", defaultEnabled = off),
+            p("pajeroInjector", "Длительность впрыска", "мс", ParamGroup.FUEL, "2105", "B*65.28/255", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroIscOff", "Холостой ход, кондиционер выкл", "шаг", ParamGroup.ENGINE, "2105", "D-128", minBytes = 4, header = "7E0", defaultEnabled = off),
+            p("pajeroIscOn", "Холостой ход, кондиционер вкл", "шаг", ParamGroup.ENGINE, "2105", "E-128", minBytes = 5, header = "7E0", defaultEnabled = off),
+            p("pajeroStft1", "Краткосрочная коррекция 1 ЭБУ", "%", ParamGroup.FUEL, "2107", "B*99.45/255-49.92", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroLtft1", "Долгосрочная коррекция 1 ЭБУ", "%", ParamGroup.FUEL, "2107", "C*99.45/255-49.92", minBytes = 3, header = "7E0", defaultEnabled = off),
+            p("pajeroStft2", "Краткосрочная коррекция 2 ЭБУ", "%", ParamGroup.FUEL, "2107", "D*99.45/255-49.92", minBytes = 4, header = "7E0", defaultEnabled = off),
+            p("pajeroLtft2", "Долгосрочная коррекция 2 ЭБУ", "%", ParamGroup.FUEL, "2107", "E*99.45/255-49.92", minBytes = 5, header = "7E0", defaultEnabled = off),
+            p("pajeroKnock", "Замедление по детонации", "°", ParamGroup.ENGINE, "2108", "B*89.65/255", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroKnockLearn", "Обученное замедление детонации", "%", ParamGroup.ENGINE, "2108", "C*100/255", minBytes = 3, header = "7E0", defaultEnabled = off),
+            p("pajeroEvap", "Продувка адсорбера ЭБУ", "%", ParamGroup.FUEL, "210F", "A*100/255", header = "7E0", defaultEnabled = off),
+            p("pajeroEtvTarget", "Задание привода дросселя", "В", ParamGroup.ENGINE, "2112", "A*79.69/255+B*0.31/255", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroEtv", "Привод дросселя", "%", ParamGroup.ENGINE, "2112", "C*100/255", minBytes = 3, header = "7E0", defaultEnabled = off),
+            p("pajeroCalcLoad", "Расчётная нагрузка ЭБУ", "%", ParamGroup.ENGINE, "211A", "A*100/255", header = "7E0", defaultEnabled = off),
+            p("pajeroAbsLoad", "Абсолютная нагрузка ЭБУ", "%", ParamGroup.ENGINE, "211A", "B*100/255", minBytes = 2, header = "7E0", defaultEnabled = off),
+            p("pajeroAtRpm", "Обороты для АКПП", "об/мин", ParamGroup.ENGINE, "2101", "A*128+B*0.5", minBytes = 2, header = "7E1", defaultEnabled = off),
+            p("pajeroAtPedal", "Педаль для АКПП", "В", ParamGroup.ENGINE, "2101", "C*4.98048/255", minBytes = 3, header = "7E1", defaultEnabled = off),
+            p("pajeroAtInput", "Обороты входного вала", "об/мин", ParamGroup.ENGINE, "2102", "B*128+C*0.5", minBytes = 3, header = "7E1", defaultEnabled = off),
+            p("pajeroAtOutput", "Обороты выходного вала", "об/мин", ParamGroup.ENGINE, "2102", "D*128+E*0.5", minBytes = 5, header = "7E1", defaultEnabled = off),
+            p("atfTemp", "Температура масла АКПП", "°C", ParamGroup.TEMPERATURE, "2102", "F-40", minBytes = 6, header = "7E1", defaultEnabled = off),
+            p("pajeroAtSpeed", "Скорость АКПП", "км/ч", ParamGroup.ENGINE, "2102", "H*714/255", minBytes = 8, header = "7E1", defaultEnabled = off),
+            p("pajeroAtSlip", "Проскальзывание гидротрансформатора", "об/мин", ParamGroup.ENGINE, "2102", "I-51", minBytes = 9, header = "7E1", defaultEnabled = off),
+            p("pajeroLockup", "Блокировка гидротрансформатора", "%", ParamGroup.ENGINE, "2103", "100-(A*100/255)", header = "7E1", defaultEnabled = off),
+            p("pajeroShiftDown", "Соленоид понижающей передачи", "%", ParamGroup.ENGINE, "2103", "100-(B*100/255)", minBytes = 2, header = "7E1", defaultEnabled = off),
+            p("pajeroShiftUp", "Соленоид повышающей передачи", "%", ParamGroup.ENGINE, "2103", "100-(D*100/255)", minBytes = 4, header = "7E1", defaultEnabled = off),
+            p("pajeroFuelLitres", "Топливо в баке", "л", ParamGroup.FUEL, "21A3", "(C-14)*0.88", minBytes = 3, header = "79E", defaultEnabled = off),
+            p("pajeroOdometer", "Пробег", "км", ParamGroup.ENGINE, "21AD", "A+B*256+C*65536", minBytes = 3, header = "79E", defaultEnabled = off),
+        )
+    }
+
+    private fun pajeroDiesel(): List<ParamDef> = listOf(
+        p("atfTemp", "Температура масла АКПП", "°C", ParamGroup.TEMPERATURE, "2102", "F-50", minBytes = 6, header = "7E1", trains = diesel, defaultEnabled = false),
+    )
+
     private fun make(name: String, vararg models: VehicleModel) = VehicleMake(name, models.toList())
-    private fun petrol(name: String) = VehicleModel(name, Powertrain.PETROL)
-    private fun diesel(name: String) = VehicleModel(name, Powertrain.DIESEL)
+    private fun petrol(name: String, extras: List<ParamDef> = emptyList()) = VehicleModel(name, Powertrain.PETROL, extras)
+    private fun diesel(name: String, extras: List<ParamDef> = emptyList()) = VehicleModel(name, Powertrain.DIESEL, extras)
     private fun hybrid(name: String) = VehicleModel(name, Powertrain.HYBRID)
     private fun electric(name: String) = VehicleModel(name, Powertrain.ELECTRIC)
 }
